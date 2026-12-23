@@ -2,10 +2,10 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // Ossos com detalhe miúdo usam cubos menores.
-const FINO = { head: .58, handR: .72, handL: .72, neck: .72 };
+const FINO = { head: .47, handR: .75, handL: .75 };
 const C = new THREE.Color(), DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
-// A superfície é recuada quase meio cubo para o boneco não engordar.
+// A superfície é recuada um pouco para o boneco não engordar.
 export function voxelGeometry(rig, tam) {
   const { p, n: no, c, b, m } = rig, P = [], N = [], K = [], I = [], X = [];
   for (let osso = 0; osso < rig.bones.length; osso++) {
@@ -13,7 +13,7 @@ export function voxelGeometry(rig, tam) {
     // 1. marca os cubos tocados por cada triângulo; o que foi desenhado por último fica por cima
     for (let t = 0; t < b.length; t += 3) {
       if (b[t] !== osso) continue; const k = t * 3, ck = c[k] + ',' + c[k + 1] + ',' + c[k + 2] + ',' + m[t]; let id = ids.get(ck); if (id == null) { ids.set(ck, id = pal.length); pal.push([c[k], c[k + 1], c[k + 2], m[t]]); }
-      const r0 = v * .4, ax = p[k] - no[k] * r0, ay = p[k + 1] - no[k + 1] * r0, az = p[k + 2] - no[k + 2] * r0, ux = p[k + 3] - no[k + 3] * r0 - ax, uy = p[k + 4] - no[k + 4] * r0 - ay, uz = p[k + 5] - no[k + 5] * r0 - az, wx = p[k + 6] - no[k + 6] * r0 - ax, wy = p[k + 7] - no[k + 7] * r0 - ay, wz = p[k + 8] - no[k + 8] * r0 - az;
+      const r0 = v * .22, ax = p[k] - no[k] * r0, ay = p[k + 1] - no[k + 1] * r0, az = p[k + 2] - no[k + 2] * r0, ux = p[k + 3] - no[k + 3] * r0 - ax, uy = p[k + 4] - no[k + 4] * r0 - ay, uz = p[k + 5] - no[k + 5] * r0 - az, wx = p[k + 6] - no[k + 6] * r0 - ax, wy = p[k + 7] - no[k + 7] * r0 - ay, wz = p[k + 8] - no[k + 8] * r0 - az;
       const n = Math.max(1, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(wx, wy, wz), Math.hypot(ux - wx, uy - wy, uz - wz)) / (v * .55)));
       for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const s = i / n, r = j / n, x = Math.round((ax + ux * s + wx * r) / v), y = Math.round((ay + uy * s + wy * r) / v), z = Math.round((az + uz * s + wz * r) / v); cel.set((x + 512) * 1048576 + (y + 512) * 1024 + z + 512, id); if (x < lo[0]) lo[0] = x; if (y < lo[1]) lo[1] = y; if (z < lo[2]) lo[2] = z; if (x > hi[0]) hi[0] = x; if (y > hi[1]) hi[1] = y; if (z > hi[2]) hi[2] = z; }
     }

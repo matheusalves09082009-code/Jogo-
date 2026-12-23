@@ -15,13 +15,14 @@ export class Rig {
     for (let k = 0; k < P.length; k += 3) { this.p.push(P[k], P[k + 1], P[k + 2]); this.n.push(N[k], N[k + 1], N[k + 2]); this.c.push(C.r, C.g, C.b); this.b.push(i); this.m.push(mat); }
     return this;
   }
-  ell(b, x, y, z, rx, ry, rz, col, mat, rot = [0, 0, 0]) { return this.add(b, SPH, M.compose(V(x, y, z), Q.setFromEuler(Eu.set(...rot)), V(rx, ry, rz)), col, mat); }
+  // Com reto = true (humanos), tudo vira caixa: cabeça, tronco e membros de seção quadrada.
+  ell(b, x, y, z, rx, ry, rz, col, mat, rot = [0, 0, 0]) { if (this.reto) return this.box(b, x, y, z, rx * 1.84, ry * 1.84, rz * 1.84, col, mat, rot); return this.add(b, SPH, M.compose(V(x, y, z), Q.setFromEuler(Eu.set(...rot)), V(rx, ry, rz)), col, mat); }
   box(b, x, y, z, w, h, d, col, mat, rot = [0, 0, 0]) { return this.add(b, BOX, M.compose(V(x, y, z), Q.setFromEuler(Eu.set(...rot)), V(w, h, d)), col, mat); }
   // Membro: tronco de cone com pontas arredondadas.
   cap(b, x0, y0, z0, x1, y1, z1, r0, r1, col, mat) {
     const a = V(x0, y0, z0), d = V(x1, y1, z1).sub(a), l = d.length() || .001; Q.setFromUnitVectors(UP, d.clone().normalize());
-    const g = new THREE.CylinderGeometry(r1, r0, l, 10, 1, true).toNonIndexed(); this.add(b, g, M.compose(a.clone().addScaledVector(d, .5), Q, ONE), col, mat);
-    this.ell(b, x0, y0, z0, r0, r0, r0, col, mat); return this.ell(b, x1, y1, z1, r1, r1, r1, col, mat);
+    const g = (this.reto ? new THREE.CylinderGeometry(r1 * 1.3, r0 * 1.3, l + r0 * .6, 4, 1).rotateY(Math.PI / 4) : new THREE.CylinderGeometry(r1, r0, l, 10, 1, true)).toNonIndexed(); this.add(b, g, M.compose(a.clone().addScaledVector(d, .5), Q, ONE), col, mat);
+    if (this.reto) return this; this.ell(b, x0, y0, z0, r0, r0, r0, col, mat); return this.ell(b, x1, y1, z1, r1, r1, r1, col, mat);
   }
   // Lâmina: seção em losango ao longo de uma linha. pts = [x, y, z, largura, espessura]; larg = eixo da largura.
   loft(b, pts, col, mat, w = [0, 1, 0], t = [1, 0, 0]) {
@@ -96,12 +97,12 @@ function finish(raw, mat, w, h) { const out = target(w, h, false), m = qScene.ch
 // Modelo de jogo: malha de cubinhos + matrizes dos ossos por quadro, calculadas quando usadas.
 // anims: { nome: [quadros, u => pose] }; tam = lado do cubo em unidades do mundo.
 const PASSOS = { idle: 24, run: 24, fly: 18 };
-export function buildModel(rig, { anims, tam = .042, w = 2.8 }) {
+export function buildModel(rig, { anims, tam = .07, w = 2.8 }) {
   const geo = rig.geometry(tam), n = rig.bones.length, memo = {};
   return { geo, n, w, frame(a, k) { if (!anims[a]) a = 'idle'; const q = PASSOS[a], t = q || (anims[a][0] > 1 ? 16 : 1), i = Math.min(t - 1, Math.floor(k * t)), id = a + i; if (memo[id]) return memo[id]; rig.solve(anims[a][1](t > 1 ? i / (q ? t : t - 1) : 0)); const f = memo[id] = new Float32Array(n * 16); rig.mats.forEach((m, j) => f.set(m.elements, j * 16)); return f; } };
 }
 // Retrato iluminado, devolvido como canvas.
-export function bakePortrait(rig, pose, { y = 1.6, span = .75, size = 96, ang = .45, pitch = .08, tam = .024 } = {}) {
+export function bakePortrait(rig, pose, { y = 1.6, span = .75, size = 96, ang = .45, pitch = .08, tam = .07 } = {}) {
   const raw = target(size, size, true), s = begin(raw); const geo = mesh.geometry = rig.geometry(tam); bakeMat.uniforms.uD.value = 5; bakeMat.uniforms.uF.value.set(2 / span, 2 / span, -y * Math.cos(pitch) * 2 / span, 6);
   shot(rig, pose, ang, pitch); const out = finish(raw, lit, size, size), b = new Uint8Array(size * size * 4); R.readRenderTargetPixels(out, 0, 0, size, size, b); end(s); out.dispose(); geo.dispose();
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const x = cv.getContext('2d'), im = x.createImageData(size, size); for (let j = 0; j < size; j++) im.data.set(b.subarray((size - 1 - j) * size * 4, (size - j) * size * 4), j * size * 4); x.putImageData(im, 0, 0); return cv;
