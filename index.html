@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ilha dos Faróis</title>
+<meta name="claude:search" content="RPG de ação para celular com mundo 3D pixelado e personagens em sprites 2D, no estilo 2.5D. O jogador controla uma dupla, um espadachim e uma maga vaga-lume, explora uma ilha com floresta, deserto e neve, vence guardiões e reacende faróis. Tem missões, loja, forja, níveis e ciclo de dia e noite.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#123440">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="tela"></canvas>
+<div id="numeros"></div>
+
+<div id="hud" hidden>
+  <div id="grupo"></div>
+  <div id="missao"><b></b><span></span></div>
+  <div id="chefe" hidden><b></b><i><u></u></i></div>
+  <button id="mini" aria-label="Abrir mapa"><canvas width="104" height="104"></canvas></button>
+  <button id="abrirMenu" class="px">Menu</button>
+  <div id="stick"><i></i></div>
+  <button id="usar" class="px" hidden></button>
+  <div id="acoes"></div>
+</div>
+
+<div id="avisos" aria-live="polite"></div>
+<div id="fala" hidden><canvas></canvas><div><b></b><p></p><nav></nav></div></div>
+<div id="painel" hidden></div>
+<div id="fim" hidden></div>
+
+<div id="titulo">
+  <h1>Ilha dos<br>Faróis</h1>
+  <p id="carregando">Acendendo o lampião…</p>
+  <nav hidden><button id="continuar" class="px forte" hidden>Continuar</button><button id="nova" class="px">Nova aventura</button></nav>
+</div>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
