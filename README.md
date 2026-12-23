@@ -1,36 +1,57 @@
 # Ilha dos Faróis
 
-RPG de ação para celular: mundo 3D pixelado com personagens em sprites 2D. Inspirado no estilo visual e na dupla de heróis de *EthrA* (StoneLab Games), com história, personagens, arte e música próprios.
+RPG de ação de fantasia sombria para celular: mundo 3D aberto com personagens em sprites 2D. Roda direto no navegador, sem instalação.
 
-Você controla **Nilo** (espada) e **Luma** (magia). Os faróis da ilha se apagaram: vença os guardiões, reacenda as luzes e enfrente a Maré Sem Lua.
+**História:** os cinco faróis da ilha se apagaram na mesma noite, e os afogados começaram a voltar andando. Nilo e Luma partem para reacender as torres antes que a Maré Sem Lua tome tudo.
 
-## Jogar
+## O que tem
 
-O jogo usa módulos JavaScript, então precisa de um servidor (abrir o arquivo direto não funciona):
+- 4 heróis jogáveis, trocados na hora: Nilo (espada e lança), Luma (cajado e magia), Kaira (arco) e Dorn (armas pesadas). Kaira e Dorn são recrutados na aventura.
+- 17 armas em 5 estilos de luta, visíveis no personagem, e 4 armaduras.
+- Seis biomas, 15 lugares para descobrir, sete torres e viagem rápida entre faróis acesos.
+- 6 chefes e 15 tipos de inimigos.
+- 19 espécies de animais que pastam, fogem e voam, com caça, culinária e um bestiário de 34 criaturas.
+- Missões, contratos de caça, forja, botica, dia e noite, clima e salvamento automático.
 
-```
+## Como rodar
+
+O jogo usa módulos ES, então precisa de um servidor local simples:
+
+```sh
 python3 -m http.server 8000
 ```
 
-Depois abra `http://localhost:8000`. Para jogar pelo celular, ative o GitHub Pages neste repositório: não há etapa de build.
+Abra `http://localhost:8000` no navegador. Para jogar no celular, publique a pasta em qualquer hospedagem estática, como o GitHub Pages.
 
 ## Controles
 
 | Ação | Celular | Teclado |
 | --- | --- | --- |
-| Andar | arrastar no lado esquerdo | WASD ou setas |
-| Girar câmera | arrastar no lado direito | mouse, Z e X |
-| Atacar / rolar / trocar herói | botões | J / Espaço / Q |
-| Magias / poção | botões | 1 a 4 / R |
-| Interagir / menu | botões | E / M |
+| Andar | Arrastar no lado esquerdo | WASD ou setas |
+| Câmera | Arrastar no lado direito | Arrastar o mouse, Z e X, roda para zoom |
+| Atacar | Espada | J |
+| Rolar | Seta circular | Espaço |
+| Técnica especial | Estrela | F |
+| Trocar de herói | Setas ou retrato | Q |
+| Magias | Botões coloridos | 1 a 4 |
+| Poção | Frasco | R |
+| Interagir | Botão central | E |
+| Menu | Menu | M |
 
-## Código
+## Como o código está dividido
 
-- `src/game.js`: laço principal, câmera, combate, inimigos, salvamento
-- `src/world.js`: relevo, biomas, vila, faróis, água, luz do dia
-- `src/sprites.js`: toda a pixel art, desenhada por código
-- `src/story.js`: falas, missões, loja e forja
-- `src/data.js`: números de itens, magias, inimigos e chefes (mexa aqui para balancear)
-- `src/ui.js` e `src/audio.js`: interface, controles, música e efeitos
+| Arquivo | Papel |
+| --- | --- |
+| `src/game.js` | Laço principal, câmera, luz, combate e salvamento |
+| `src/world.js` | Relevo, biomas, vegetação, construções, água, céu e clima |
+| `src/bake.js` | Converte esqueletos 3D em folhas de sprites com relevo |
+| `src/sprites.js` | Corpos, roupas, armas, animais e poses |
+| `src/fauna.js` | Comportamento da vida selvagem |
+| `src/data.js` | Heróis, armas, inimigos, chefes e espécies (mexa aqui para balancear) |
+| `src/story.js` | Falas, missões, loja e contratos |
+| `src/ui.js` | HUD, menus e controles |
+| `src/audio.js` | Música e efeitos sintetizados |
 
-Bibliotecas incluídas: three.js (MIT) e a fonte Pixelify Sans (OFL).
+Nenhuma imagem é carregada: todos os personagens são gerados por código quando o jogo abre.
+
+Usa [three.js](https://threejs.org) (licença MIT) e as fontes Grenze Gotisch e Alegreya Sans (licença OFL), incluídas na pasta.

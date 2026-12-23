@@ -1,43 +1,64 @@
-// Tabelas do RPG: itens, inimigos, magias e textos de missão.
-export const EQUIP = {
-  treino: { nome: 'Espada de treino', tipo: 'arma', atk: 0, desc: 'Lascada, mas é sua.' },
-  temperada: { nome: 'Espada temperada', tipo: 'arma', atk: 5, desc: 'Obra de Baku. Ataque +5.' },
-  duna: { nome: 'Lâmina da duna', tipo: 'arma', atk: 9, desc: 'Curva como o vento. Ataque +9.' },
-  presa: { nome: 'Presa de gelo', tipo: 'arma', atk: 13, desc: 'Nunca derrete. Ataque +13.' },
-  tunica: { nome: 'Túnica de faroleiro', tipo: 'roupa', def: 0, desc: 'Cheira a sal e óleo de lampião.' },
-  couro: { nome: 'Colete de couro', tipo: 'roupa', def: 3, desc: 'Defesa +3.' },
-  casco: { nome: 'Peitoral de casco', tipo: 'roupa', def: 6, desc: 'Feito de escaravelho. Defesa +6.' },
-  trevo: { nome: 'Broche de trevo', tipo: 'amuleto', hp: 25, desc: 'Vida +25 para os dois.' },
-  concha: { nome: 'Concha cantante', tipo: 'amuleto', mag: 5, desc: 'Magia +5.' },
-  pena: { nome: 'Pena dourada', tipo: 'amuleto', vel: .12, desc: 'Vocês correm 12% mais rápido.' },
+// Tabelas do RPG: heróis, armas, inimigos, chefes, espécies e magias. Para balancear o jogo, mexa aqui.
+export const HEROIS = {
+  nilo: { nome: 'Nilo', papel: 'Espadachim', hp: 72, usa: ['espada', 'lanca'], golpe: 'Lâmina giratória', desc: 'Corta todos em volta.' },
+  luma: { nome: 'Luma', papel: 'Vigia da chama', hp: 52, usa: ['cajado'], golpe: 'Clarão', desc: 'Explosão de luz que atordoa.' },
+  kaira: { nome: 'Kaira', papel: 'Caçadora', hp: 58, usa: ['arco'], golpe: 'Chuva de flechas', desc: 'Cobre uma área de flechas.' },
+  dorn: { nome: 'Dorn', papel: 'Cavaleiro caído', hp: 96, usa: ['pesada'], golpe: 'Quebra-terra', desc: 'Onda de choque em linha reta.' },
 };
-export const TIPOS = { arma: 'Arma', roupa: 'Roupa', amuleto: 'Amuleto' };
-export const ITENS = { erva: 'Erva-brasa', ferro: 'Minério', gosma: 'Gosma', pocao: 'Poção' };
+// Alcance r, abertura arc (1 = só à frente), multiplicador k, tempos em segundos.
+export const ESTILOS = {
+  espada: { nome: 'Espada', cd: [.3, .3, .46], hit: .1, r: 2.2, arc: .2, k: 1 }, lanca: { nome: 'Lança', cd: [.38, .38, .52], hit: .14, r: 3.2, arc: .8, k: 1.15 },
+  pesada: { nome: 'Arma pesada', cd: [.62, .62, .86], hit: .26, r: 2.8, arc: -.1, k: 1.95 }, cajado: { nome: 'Cajado', cd: [.46], tiro: 1 }, arco: { nome: 'Arco', cd: [.52], tiro: 1 },
+};
+export const EQUIP = {
+  treino: { nome: 'Espada gasta', tipo: 'espada', atk: 0, desc: 'O fio já viu dias melhores.' }, temperada: { nome: 'Espada longa de Baku', tipo: 'espada', atk: 5, desc: 'Aço dobrado sete vezes.' }, duna: { nome: 'Cimitarra da Duna', tipo: 'espada', atk: 9, desc: 'Enterrada com o último sultão.' }, presa: { nome: 'Presa de Gelo', tipo: 'espada', atk: 14, desc: 'Queima de tão fria.' }, aurora: { nome: 'Lâmina do Farol', tipo: 'espada', atk: 20, desc: 'Forjada com a primeira chama.' },
+  vigia: { nome: 'Lança de vigia', tipo: 'lanca', atk: 4, desc: 'Mantém a morte à distância.' }, arpao: { nome: 'Arpão do Afogado', tipo: 'lanca', atk: 11, desc: 'Ainda pinga água salgada.' },
+  rachado: { nome: 'Montante rachado', tipo: 'pesada', atk: 0, desc: 'Quebrou junto com um juramento.' }, lenhador: { nome: 'Machado da Abadia', tipo: 'pesada', atk: 5, desc: 'Os monges cortavam mais que lenha.' }, executor: { nome: 'Executor de Cinzas', tipo: 'pesada', atk: 13, desc: 'O metal nunca esfria.' }, pedraviva: { nome: 'Montante Pedra-Viva', tipo: 'pesada', atk: 9, desc: 'Cresce um fio por ano.' },
+  lampiao: { nome: 'Cajado-lampião', tipo: 'cajado', mag: 0, desc: 'A última chama da vila.' }, raiz: { nome: 'Cajado do Carvalho-Rei', tipo: 'cajado', mag: 6, desc: 'Um galho dado, não tomado.' }, foice: { nome: 'Foice Lunar', tipo: 'cajado', mag: 12, desc: 'Colhe luz em noite sem lua.' },
+  caca: { nome: 'Arco de caça', tipo: 'arco', atk: 0, desc: 'Leve e silencioso.' }, chifre: { nome: 'Arco do Leviatã', tipo: 'arco', atk: 7, desc: 'Costela fina, corda grossa.' }, mare: { nome: 'Arco da Maré', tipo: 'arco', atk: 13, desc: 'As flechas voltam com a onda.' },
+  tunica: { nome: 'Túnica de faroleiro', tipo: 'roupa', def: 0, desc: 'Cheira a sal e óleo.' }, couro: { nome: 'Couraça de couro', tipo: 'roupa', def: 3, desc: 'Curtida em casca de carvalho.' }, casco: { nome: 'Carapaça de Khepra', tipo: 'roupa', def: 6, desc: 'Verde como fundo de poço.' }, placas: { nome: 'Arnês de placas', tipo: 'roupa', def: 9, desc: 'Obra-prima de Baku.' },
+  trevo: { nome: 'Broche de Olavo', tipo: 'amuleto', hp: 25, desc: 'Vida +25 para todos.' }, concha: { nome: 'Concha cantante', tipo: 'amuleto', mag: 5, desc: 'Magia +5.' }, pena: { nome: 'Medalha da Aurora', tipo: 'amuleto', vel: .12, desc: 'Vocês andam 12% mais rápido.' }, anel: { nome: 'Anel do Náufrago', tipo: 'amuleto', atk: 5, desc: 'Ataque +5 para todos.' }, dente: { nome: 'Dente de Urso', tipo: 'amuleto', def: 4, desc: 'Defesa +4.' },
+};
+export const TIPOS = { espada: 'Espada', lanca: 'Lança', pesada: 'Arma pesada', cajado: 'Cajado', arco: 'Arco', roupa: 'Armadura', amuleto: 'Amuleto' };
+export const ITENS = { pocao: 'Poções', erva: 'Erva-brasa', ferro: 'Minério', pele: 'Pele', carne: 'Carne' };
 
 export const MAGIAS = [
   { id: 'faisca', nome: 'Faísca', mp: 12, cd: 2.5, cor: '#ff8a4c', desc: 'Explosão de fogo no inimigo mais próximo.' },
-  { id: 'seiva', nome: 'Seiva', mp: 18, cd: 8, cor: '#7fdc7a', farol: 'floresta', desc: 'Cura os dois heróis.' },
-  { id: 'redemoinho', nome: 'Vento', mp: 20, cd: 7, cor: '#ffcf6a', farol: 'deserto', desc: 'Redemoinho que puxa e fere em volta.' },
-  { id: 'geada', nome: 'Geada', mp: 24, cd: 10, cor: '#8fe4ff', farol: 'neve', desc: 'Congela todos por perto por 3 segundos.' },
+  { id: 'seiva', nome: 'Seiva', mp: 18, cd: 8, cor: '#8fdc8a', farol: 'floresta', desc: 'Cura todo o grupo.' },
+  { id: 'redemoinho', nome: 'Vendaval', mp: 20, cd: 7, cor: '#e8c07a', farol: 'deserto', desc: 'Puxa e fere quem estiver em volta.' },
+  { id: 'geada', nome: 'Geada', mp: 24, cd: 10, cor: '#8fe4ff', farol: 'neve', desc: 'Congela inimigos por 3 segundos.' },
 ];
+export const DONS = { pantano: 'Seiva agora levanta heróis caídos', cinzas: 'Faísca virou Meteoro: o dobro da área e do dano' };
 
 // tipo: 'salto' avança no alvo; 'tiro' dispara de longe.
 export const INIMIGOS = {
-  gosma: { nome: 'Gosma', hp: 22, atk: 7, vel: 2.4, xp: 8, moeda: 4, alt: 1.35, tipo: 'salto', drop: ['gosma', .6] },
-  gosmaAreia: { nome: 'Gosma de areia', hp: 40, atk: 11, vel: 2.7, xp: 15, moeda: 7, alt: 1.5, tipo: 'salto', drop: ['gosma', .7] },
-  lobo: { nome: 'Lobo', hp: 32, atk: 10, vel: 4, xp: 13, moeda: 6, alt: 1.6, tipo: 'salto', drop: ['erva', .3] },
-  loboNeve: { nome: 'Lobo branco', hp: 54, atk: 15, vel: 4.2, xp: 22, moeda: 10, alt: 1.75, tipo: 'salto', drop: ['erva', .3] },
-  cogumelo: { nome: 'Cogumelo azedo', hp: 28, atk: 9, vel: 1.8, xp: 13, moeda: 6, alt: 1.6, tipo: 'tiro', cor: 0xe378b4, drop: ['erva', .6] },
-  escorpiao: { nome: 'Escorpião', hp: 48, atk: 13, vel: 3.2, xp: 19, moeda: 9, alt: 1.6, tipo: 'salto', drop: ['ferro', .4] },
-  diabrete: { nome: 'Diabrete', hp: 42, atk: 13, vel: 2.6, xp: 21, moeda: 10, alt: 1.75, tipo: 'tiro', cor: 0xa8f0ff, drop: ['ferro', .4] },
-  espectro: { nome: 'Espectro', hp: 44, atk: 12, vel: 3, xp: 24, moeda: 12, alt: 1.95, tipo: 'tiro', cor: 0xa07aff, drop: ['pocao', .15], voa: true },
+  lobo: { nome: 'Lobo', hp: 30, atk: 9, vel: 4.4, xp: 12, moeda: 0, alt: 1.1, tipo: 'salto', drop: ['pele', .5] }, saqueador: { nome: 'Saqueador', hp: 38, atk: 10, vel: 3.3, xp: 15, moeda: 11, alt: 1.9, tipo: 'salto', drop: ['pocao', .12] }, besteiro: { nome: 'Batedor', hp: 28, atk: 9, vel: 2.8, xp: 15, moeda: 10, alt: 1.9, tipo: 'tiro', flecha: 1, cor: 0xd8c8a0, drop: ['erva', .3] },
+  aranha: { nome: 'Aranha-coveira', hp: 32, atk: 10, vel: 4, xp: 15, moeda: 4, alt: .9, tipo: 'salto', drop: ['erva', .4] }, galhudo: { nome: 'Galhudo', hp: 58, atk: 13, vel: 2.4, xp: 22, moeda: 6, alt: 2.1, tipo: 'salto', drop: ['erva', .8], cor: 0x8fae5a },
+  escorpiao: { nome: 'Escorpião-rei', hp: 48, atk: 13, vel: 3.4, xp: 20, moeda: 6, alt: .9, tipo: 'salto', drop: ['ferro', .4] }, esqueleto: { nome: 'Legionário', hp: 54, atk: 14, vel: 3, xp: 23, moeda: 14, alt: 1.9, tipo: 'salto', drop: ['ferro', .4] },
+  afogado: { nome: 'Afogado', hp: 60, atk: 14, vel: 2.5, xp: 24, moeda: 12, alt: 1.8, tipo: 'salto', drop: ['pocao', .12], cor: 0x7fb8a8 }, jacare: { nome: 'Jacaré-do-brejo', hp: 72, atk: 17, vel: 3.2, xp: 26, moeda: 0, alt: .7, tipo: 'salto', drop: ['pele', .8] },
+  loboNeve: { nome: 'Lobo branco', hp: 52, atk: 15, vel: 4.6, xp: 24, moeda: 0, alt: 1.25, tipo: 'salto', drop: ['pele', .6] }, draugr: { nome: 'Draugr', hp: 86, atk: 19, vel: 2.7, xp: 34, moeda: 20, alt: 2.1, tipo: 'salto', drop: ['ferro', .6], cor: 0x8fe8ff }, urso: { nome: 'Urso-das-cavernas', hp: 110, atk: 20, vel: 3.6, xp: 40, moeda: 0, alt: 1.3, tipo: 'salto', drop: ['pele', 1] },
+  cinzento: { nome: 'Cavaleiro cinzento', hp: 92, atk: 21, vel: 2.9, xp: 38, moeda: 24, alt: 2.1, tipo: 'salto', drop: ['ferro', .7], cor: 0xff7a2a }, salamandra: { nome: 'Salamandra', hp: 70, atk: 17, vel: 3, xp: 32, moeda: 0, alt: .7, tipo: 'tiro', cor: 0xff6a1e, drop: ['pele', .7] },
+  espectro: { nome: 'Espectro', hp: 46, atk: 13, vel: 3, xp: 26, moeda: 12, alt: 2, tipo: 'tiro', cor: 0x7fc8ff, drop: ['pocao', .15], voa: 1 },
 };
+export const BANDOS = { campo: ['lobo', 'saqueador', 'besteiro'], floresta: ['lobo', 'aranha', 'galhudo'], deserto: ['escorpiao', 'esqueleto', 'escorpiao'], pantano: ['afogado', 'jacare', 'aranha'], neve: ['loboNeve', 'draugr', 'urso'], cinzas: ['cinzento', 'salamandra', 'cinzento'] };
 export const CHEFES = {
-  floresta: { sprite: 'troncudo', nome: 'Troncudo, o Raiz-Velha', hp: 360, atk: 14, vel: 2, alt: 4.4, xp: 120, moeda: 80, golpes: ['pisao', 'chuva', 'leque'], cria: 'cogumelo', cor: 0xb8e06a, premio: 'couro' },
-  deserto: { sprite: 'escaravelho', nome: 'Khepra, o Escaravelho-Rei', hp: 740, atk: 17, vel: 2.7, alt: 4, xp: 170, moeda: 110, golpes: ['investida', 'leque', 'pisao'], cria: 'escorpiao', cor: 0xffc45a, premio: 'casco' },
-  neve: { sprite: 'yeti', nome: 'Bruma, a Yeti', hp: 820, atk: 20, vel: 2.5, alt: 4.5, xp: 220, moeda: 140, golpes: ['pisao', 'investida', 'chuva'], cria: 'diabrete', cor: 0xa8f0ff, premio: 'presa' },
-  mae: { sprite: 'mare', nome: 'A Maré Sem Lua', hp: 1900, atk: 24, vel: 2.6, alt: 5.4, xp: 500, moeda: 400, golpes: ['leque', 'chuva', 'investida', 'pisao'], cria: 'espectro', cor: 0xa07aff },
+  floresta: { nome: 'Raiz-Velha, o Primeiro', hp: 620, atk: 14, vel: 2, alt: 4.6, xp: 130, moeda: 90, golpes: ['pisao', 'chuva', 'leque'], cria: 'galhudo', cor: 0xb8d06a, premio: 'couro' }, deserto: { nome: 'Khepra, que Enterra o Sol', hp: 1050, atk: 17, vel: 2.8, alt: 2.4, xp: 190, moeda: 120, golpes: ['investida', 'leque', 'pisao'], cria: 'escorpiao', cor: 0xffc45a, premio: 'casco' },
+  pantano: { nome: 'A Viúva do Brejo', hp: 1350, atk: 19, vel: 3.2, alt: 3, xp: 240, moeda: 150, golpes: ['chuva', 'investida', 'leque'], cria: 'aranha', cor: 0xa8ff5a, premio: 'pedraviva' }, neve: { nome: 'Bruma, Mãe do Inverno', hp: 1550, atk: 21, vel: 2.6, alt: 4.6, xp: 280, moeda: 170, golpes: ['pisao', 'investida', 'chuva'], cria: 'loboNeve', cor: 0xa8f0ff, premio: 'presa' },
+  cinzas: { nome: 'Sir Aldren, o Incinerado', hp: 2000, atk: 24, vel: 3, alt: 3.8, xp: 360, moeda: 220, golpes: ['investida', 'pisao', 'leque', 'chuva'], cria: 'cinzento', cor: 0xff7a2a, premio: 'aurora' }, mae: { nome: 'A Maré Sem Lua', hp: 3300, atk: 27, vel: 2.7, alt: 5.4, xp: 700, moeda: 500, golpes: ['leque', 'chuva', 'investida', 'pisao'], cria: 'afogado', cor: 0x6fe0f0 },
 };
-export const PRECO = { pocao: 15, erva: 3 };
-export const forja = n => ({ ferro: 2 + n * 2, moeda: 30 + n * 35 });
-export const xpPara = n => Math.round(28 * n ** 1.45);
+// O que guarda cada local e o que há no baú.
+export const TESOUROS = { arco: [[], { pocao: 2 }], covil: [['saqueador', 'saqueador', 'besteiro', 'saqueador', 'besteiro'], 'vigia'], pedreira: [['saqueador', 'besteiro'], { ferro: 6 }], cemiterio: [['afogado', 'afogado', 'afogado'], 'arpao'], carvalho: [['galhudo', 'galhudo', 'lobo'], 'raiz'], circulo: [['aranha', 'aranha', 'aranha', 'galhudo'], 'foice'], oasis: [['escorpiao', 'escorpiao'], 'duna'], ossada: [['escorpiao', 'esqueleto', 'esqueleto'], 'chifre'], abadia: [['esqueleto', 'esqueleto', 'esqueleto'], 'lenhador'], torre: [['draugr', 'draugr'], 'anel'], forja: [['cinzento', 'cinzento', 'salamandra'], 'executor'], naufragio: [['afogado', 'afogado', 'afogado', 'afogado'], 'mare'] };
+
+// Fauna: v velocidade, medo = distância de fuga, grupo, carne/pele ao caçar.
+export const FAUNA = {
+  cervo: { v: 7, medo: 7, g: 1, hp: 22, carne: 2, pele: 1 }, corca: { v: 7.4, medo: 7.5, g: 3, hp: 16, carne: 1, pele: 1 }, coelho: { v: 6, medo: 5, g: 2, hp: 5, carne: 1 }, lebre: { v: 6.4, medo: 5.5, g: 2, hp: 5, carne: 1 }, raposa: { v: 6.2, medo: 6, g: 1, hp: 12, pele: 1 }, lince: { v: 6.8, medo: 6, g: 1, hp: 18, pele: 1 }, javali: { v: 5, medo: 0, g: 2, hp: 34, carne: 2, pele: 1, bravo: 9 }, cabra: { v: 6, medo: 5, g: 3, hp: 18, carne: 1, pele: 1 }, rena: { v: 6.6, medo: 6, g: 4, hp: 26, carne: 2, pele: 1 }, camelo: { v: 5, medo: 4, g: 2, hp: 34, carne: 2, pele: 1 },
+  lagarto: { v: 5, medo: 4, g: 2, hp: 4 }, tartaruga: { v: .7, medo: 0, g: 1, hp: 40 }, caranguejo: { v: 3, medo: 3, g: 4, hp: 4, carne: 1 }, garca: { v: 1, medo: 6, g: 1, hp: 6, ave: 1 }, flamingo: { v: 1, medo: 6, g: 5, hp: 6, ave: 1 }, gaivota: { v: 1.4, medo: 5, g: 4, hp: 4, ave: 1 }, corvo: { v: 1.4, medo: 4.5, g: 4, hp: 4, ave: 1 }, coruja: { v: .4, medo: 4, g: 1, hp: 6, ave: 1, noite: 1 }, abutre: { v: 1, medo: 5, g: 3, hp: 10, ave: 1 },
+};
+export const HABITAT = { campo: ['cervo', 'coelho', 'corca', 'raposa', 'corvo', 'javali', 'coruja'], floresta: ['corca', 'javali', 'raposa', 'cervo', 'coruja', 'coelho', 'lince'], deserto: ['camelo', 'lagarto', 'abutre', 'lagarto'], neve: ['rena', 'lebre', 'cabra', 'raposa', 'coruja'], pantano: ['garca', 'tartaruga', 'flamingo', 'lagarto', 'corvo'], cinzas: ['corvo', 'abutre', 'lagarto', 'cabra'], praia: ['caranguejo', 'gaivota', 'tartaruga', 'garca'] };
+export const ESPECIES = {
+  cervo: ['Cervo-real', 'Troca a galhada todo outono. Os velhos juram que ela aponta o norte.'], corca: ['Corça-pintada', 'Vive em pequenos grupos e foge ao menor estalo.'], coelho: ['Coelho-do-campo', 'Cava tocas ao redor das trilhas.'], lebre: ['Lebre-alva', 'Só fica branca acima da linha da neve.'], raposa: ['Raposa-ruiva', 'Segue viajantes para roubar comida.'], lince: ['Lince-malhado', 'Se você o viu, ele já o viu há uma hora.'], javali: ['Javali-cinzento', 'Não foge. Mantenha distância dos filhotes.'], cabra: ['Cabra-montesa', 'Escala paredões que matariam um homem.'], rena: ['Rena-do-norte', 'Os rebanhos cruzam a neve em silêncio.'], camelo: ['Dromedário', 'Descende das caravanas que nunca voltaram.'],
+  lagarto: ['Lagarto-das-pedras', 'Dorme sobre rochas quentes.'], tartaruga: ['Tartaruga-anciã', 'Algumas são mais velhas que os faróis.'], caranguejo: ['Caranguejo-ferrugem', 'Limpa o que a maré devolve.'], garca: ['Garça-de-lua', 'Pesca imóvel por horas.'], flamingo: ['Flamingo-do-brejo', 'A cor vem do lodo que filtra.'], gaivota: ['Gaivota-prateada', 'Quando some, vem tempestade.'], corvo: ['Corvo-da-ilha', 'Reconhece rostos e guarda rancor.'], coruja: ['Coruja-de-olho-âmbar', 'Caça apenas depois do crepúsculo.'], abutre: ['Abutre-do-pó', 'Voa em círculos onde houve batalha.'],
+  lobo: ['Lobo', 'Desde o apagão, caça de dia.'], aranha: ['Aranha-coveira', 'Enterra a presa ainda viva.'], escorpiao: ['Escorpião-rei', 'O ferrão atravessa couro.'], jacare: ['Jacaré-do-brejo', 'Espera semanas pela mesma presa.'], loboNeve: ['Lobo branco', 'Maior e mais paciente que o do campo.'], urso: ['Urso-das-cavernas', 'O apagão o tirou da hibernação.'], salamandra: ['Salamandra', 'Cospe brasas quando ameaçada.'], galhudo: ['Galhudo', 'Madeira morta que voltou a andar.'],
+  saqueador: ['Saqueador', 'Gente da ilha que desistiu dela.'], besteiro: ['Batedor', 'Os olhos do covil.'], esqueleto: ['Legionário', 'Guarda uma fronteira que não existe mais.'], afogado: ['Afogado', 'A Maré devolve os mortos com fome.'], draugr: ['Draugr', 'Rei de um salão de gelo vazio.'], cinzento: ['Cavaleiro cinzento', 'Jurou queimar antes de se render. Queimou.'], espectro: ['Espectro', 'Só existe onde a luz dos faróis não chega.'],
+};
+export const PRECO = { pocao: 15, erva: 3 }, forja = n => ({ ferro: 2 + n * 2, moeda: 30 + n * 35 }), xpPara = n => Math.round(30 * n ** 1.45);

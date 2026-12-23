@@ -1,88 +1,66 @@
-// Falas, missões, loja e forja.
+// Falas, missões, recrutas, loja, forja e contratos.
 import { talk, toast, openMenu, endScreen } from './ui.js';
-import { EQUIP, PRECO, forja, MAGIAS } from './data.js';
-import { POI } from './world.js';
+import { EQUIP, PRECO, forja, MAGIAS, DONS, ESPECIES, INIMIGOS, HEROIS } from './data.js';
+import { POI, LOCAIS } from './world.js';
 import { sfx } from './audio.js';
 
 export const NPCS = [
-  { id: 'zuri', nome: 'Dona Zuri', x: 3.2, z: 4.6 }, { id: 'baku', nome: 'Baku', x: 7, z: -2.5 }, { id: 'mirela', nome: 'Mirela', x: -4, z: 8.3 },
-  { id: 'tina', nome: 'Tina', x: 9.8, z: 7.4 }, { id: 'olavo', nome: 'Seu Olavo', x: -8.6, z: -2.8 },
+  { id: 'zuri', nome: 'Dona Zuri', x: 3.2, z: 4.6 }, { id: 'baku', nome: 'Baku', x: 7, z: -2.7 }, { id: 'mirela', nome: 'Mirela', x: -4.2, z: 8.4 }, { id: 'tina', nome: 'Capitã Tina', x: 9.7, z: 7.4 }, { id: 'olavo', nome: 'Olavo', x: -8.8, z: -2.8 },
+  { id: 'kaira', nome: 'Kaira', x: -70, z: 27.6, recruta: 1 }, { id: 'dorn', nome: 'Dorn', x: 78, z: -3.5, recruta: 1 }, { id: 'celene', nome: 'Irmã Celene', x: -25.6, z: -136.4 }, { id: 'voss', nome: 'Voss', x: -65, z: 116.8 },
 ];
-export const GALINHAS = [[-27, 16], [25, -19], [16, 34]];
+// Medalhas da tripulação da Aurora (missão da Tina).
+export const MEDALHAS = [[-52, 34], [50, 44], [30, 150]];
+const ORDEM = ['floresta', 'deserto', 'pantano', 'neve', 'cinzas'], NUM = ['Nenhum', 'Um', 'Dois', 'Três', 'Quatro', 'Cinco'];
+export const acesos = S => ORDEM.filter(k => S.lit.includes(k)).length;
 
 export function objetivo(G) {
-  const { S } = G, falta = ['floresta', 'deserto', 'neve'].filter(k => !S.lit.includes(k));
-  if (!S.q.intro) return { titulo: 'O apagão', texto: 'Fale com Dona Zuri', x: 3.2, z: 4.6 };
-  if (falta.length) { const k = falta[0]; return { titulo: `Faróis acesos: ${3 - falta.length} de 3`, texto: S.boss.includes(k) ? `Acenda o ${POI[k].nome}` : `Siga até o ${POI[k].nome}`, x: POI[k].x, z: POI[k].z }; }
-  if (!S.lit.includes('mae')) return { titulo: 'A última chama', texto: S.boss.includes('mae') ? 'Acenda o Farol-Mãe' : 'Enfrente a Maré no Farol-Mãe', x: 0, z: 76 };
-  return { titulo: 'A ilha brilha', texto: 'Explore à vontade' };
+  const { S } = G; if (!S.q.intro) return { titulo: 'O apagão', texto: 'Fale com Dona Zuri', x: 3.2, z: 4.6 }; const n = acesos(S);
+  if (n < 5) { const k = ORDEM.find(q => !S.lit.includes(q)); return { titulo: `Faróis acesos: ${n} de 5`, texto: S.boss.includes(k) ? `Acenda o ${POI[k].nome}` : `Siga até o ${POI[k].nome}`, x: POI[k].x, z: POI[k].z }; }
+  if (!S.lit.includes('mae')) return { titulo: 'A última chama', texto: S.boss.includes('mae') ? 'Acenda o Farol-Mãe' : 'Enfrente a Maré no Farol-Mãe', x: POI.mae.x, z: POI.mae.z }; return { titulo: 'A ilha respira', texto: 'Explore à vontade' };
 }
 export function missoes(G) {
-  const { S } = G, l = [{ nome: 'O apagão', texto: `${objetivo(G).texto}.`, feita: S.lit.includes('mae') }];
-  if (S.q.baku) l.push({ nome: 'Fogo na forja', texto: `Leve 4 minérios para Baku. Você tem ${S.inv.ferro}. Quebre as pedras com pontos alaranjados.`, feita: S.q.baku === 2 });
-  if (S.q.tina) l.push({ nome: 'Galinhas fujonas', texto: `Encontre as galinhas de Tina em volta da vila: ${S.gal.length} de 3.${S.gal.length === 3 ? ' Volte e fale com Tina.' : ''}`, feita: S.q.tina === 2 });
-  if (S.q.olavo) l.push({ nome: 'Sombras da noite', texto: `Vença espectros à noite, fora da vila: ${Math.min(3, S.espectros)} de 3.${S.espectros >= 3 ? ' Volte e fale com Seu Olavo.' : ''}`, feita: S.q.olavo === 2 });
-  return l;
+  const { S } = G, esp = S.especies.length, tot = Object.keys(ESPECIES).length, l = [{ nome: 'O apagão', texto: `${objetivo(G).texto}.`, feita: S.lit.includes('mae') }];
+  if (!S.herois.includes('kaira')) l.push({ nome: 'A caçadora', texto: 'Olavo falou de uma arqueira acampada na trilha do oeste.' }); if (!S.herois.includes('dorn')) l.push({ nome: 'O juramento quebrado', texto: 'Um cavaleiro vigia o arco em ruínas, na trilha do leste. Ele só ouve quem já acendeu um farol.' });
+  if (S.q.baku) l.push({ nome: 'Aço de verdade', texto: `Leve 4 minérios para Baku. Você tem ${S.inv.ferro}. Os veios têm pontos cor de brasa.`, feita: S.q.baku === 2 }); if (S.q.tina) l.push({ nome: 'A tripulação da Aurora', texto: `Recupere as medalhas dos marinheiros: ${S.gal.length} de 3.${S.gal.length === 3 ? ' Volte à Capitã Tina.' : ' Elas estão marcadas no mapa.'}`, feita: S.q.tina === 2 });
+  if (S.q.olavo) l.push({ nome: 'O que ronda à noite', texto: `Vença espectros à noite, fora da vila: ${Math.min(3, S.espectros)} de 3.${S.espectros >= 3 ? ' Volte a Olavo.' : ''}`, feita: S.q.olavo === 2 }); if (S.q.voss) l.push({ nome: 'O livro das feras', texto: `Observe espécies para Voss: ${esp} de ${tot}. Próxima recompensa com ${[8, 16, 24, 32][S.q.voss - 1] || tot}.`, feita: S.q.voss > 4 });
+  if (S.contrato) l.push({ nome: `Contrato: ${INIMIGOS[S.contrato.id].nome}`, texto: `Abata ${S.contrato.n}: ${S.contrato.f} feitos. Receba no quadro da vila.` }); l.push({ nome: 'Cartógrafo', texto: `Descubra os lugares da ilha: ${S.locais.length} de ${LOCAIS.length}.`, feita: S.locais.length === LOCAIS.length }); return l;
 }
-const give = (G, id) => { if (!G.S.bag.includes(id)) G.S.bag.push(id); toast(`Você ganhou: ${EQUIP[id].nome}`); sfx('nivel'); };
+const give = (G, id) => { if (!G.S.bag.includes(id)) G.S.bag.push(id); toast(`Você recebeu: ${EQUIP[id].nome}`); sfx('nivel'); };
 
 export async function intro(G) {
-  await talk('zuri', 'Dona Zuri', ['Nilo! Luma! Graças às marés vocês acordaram.', 'Esta noite os três faróis da ilha se apagaram, um por um. E sem luz, a Maré Sem Lua sobe.', 'Os guardiões dos faróis enlouqueceram no escuro. Vocês vão ter que vencê-los para chegar às lâmpadas.']);
-  await talk('luma', 'Luma', ['Eu ainda tenho um restinho de brilho nas asas. Dá para acender três faróis, se o Nilo não me deixar virar jantar de lobo.']);
-  await talk('nilo', 'Nilo', ['Combinado. Eu bato, você ilumina.']);
-  await talk('zuri', 'Dona Zuri', ['Comecem pelo Farol do Musgo, a oeste. Sigam a trilha e o ponto amarelo no mapa. Quando se cansarem, a fogueira da vila cura tudo.']);
-  G.S.q.intro = 1; G.S.inv.pocao += 2; toast('Você ganhou: 2 poções'); G.save();
+  await talk('zuri', 'Dona Zuri', ['Nilo. Luma. Que bom que ainda respiram.', 'Os cinco faróis se apagaram na mesma noite. O navio da Tina bateu nas pedras do sul. Enterramos onze.', 'E ontem, três dos onze voltaram andando.']);
+  await talk('nilo', 'Nilo', ['Meu pai cuidava do Farol do Musgo. Ele teria morrido antes de deixar a chama apagar.']); await talk('zuri', 'Dona Zuri', ['Então você já sabe o que aconteceu com ele. Sinto muito.', 'Quando a luz some, a Maré Sem Lua sobe. Os guardiões que protegiam as torres agora servem a ela.']);
+  await talk('luma', 'Luma', ['Esta lanterna carrega o que sobrou da primeira chama. Dá para reacender os cinco. Se eu chegar viva até lá.']); await talk('nilo', 'Nilo', ['Você chega. Eu vou na frente.']);
+  await talk('zuri', 'Dona Zuri', ['Comecem pelo oeste. Sigam a trilha e a marca dourada no mapa. E não viajem sozinhos: há quem ainda saiba lutar nesta ilha.']); G.S.q.intro = 1; G.S.inv.pocao += 2; toast('Você recebeu: 2 poções'); G.save();
 }
-
-export async function conversa(G, id) {
-  const { S } = G, n = S.lit.length;
-  if (id === 'zuri') {
-    if (!S.q.intro) return intro(G);
-    if (S.lit.includes('mae')) return talk(id, 'Dona Zuri', ['Olhem só. Dá para ver os quatro fachos daqui da praça. Obrigada, meus faroleiros.']);
-    if (n === 3) return talk(id, 'Dona Zuri', ['Três luzes! A barreira de sombra no sul se desfez.', 'A Maré está enrolada no Farol-Mãe. Quando o olho dela brilhar e o chão ficar vermelho, saiam de cima!']);
-    return talk(id, 'Dona Zuri', [['O Farol do Musgo fica a oeste, no meio da floresta. O guardião é lento, mas pisa forte.', 'Um já brilha! Agora sigam a trilha do leste, até as dunas.', 'Falta o Farol do Gelo, ao norte. A Yeti pula longe: rolem na hora certa.'][n], 'Lembrem de gastar os pontos de nível no menu.']);
-  }
+async function recrutar(G, id) {
+  const { S } = G;
+  if (id === 'kaira') { await talk(id, 'Kaira', ['Parados. Mais um passo e a flecha decide por mim.', 'Vocês não cheiram a sal. Então estão vivos. Serve.', 'Minha irmã foi até o Farol do Musgo buscar óleo. Voltou com casca crescendo nos braços. Eu mesma tive que parar ela.']); await talk('nilo', 'Nilo', ['É para lá que vamos. Queremos acabar com isso.']); const k = await talk(id, 'Kaira', ['Conheço cada raiz desta mata. Deixem que eu vá junto e só peço uma coisa: o último tiro.'], ['Venha conosco', 'Ainda não']); if (k) return; }
+  if (id === 'dorn') { if (acesos(S) < 1) return talk(id, 'Dorn', ['Este arco marcava a fronteira que eu jurei guardar. Agora só guardo as pedras.', 'Acendam um farol. Um só. Aí eu acredito que ainda existe algo para defender.']); await talk(id, 'Dorn', ['Vi a luz no oeste. Achei que era o sol nascendo do lado errado.', 'Servi a Sir Aldren. Quando o fogo veio, ele ficou. Eu corri. Quarenta homens, e eu corri.']); const k = await talk(id, 'Dorn', ['Não peço perdão. Peço trabalho. Meu escudo é de vocês.'], ['Levante-se, cavaleiro', 'Ainda não']); if (k) return; }
+  S.herois.push(id); G.recrutar(id); sfx('farol'); toast(`${HEROIS[id].nome} entrou no grupo`, true); G.save();
+}
+export function abrirContratos(G) {
+  const { S } = G; openMenu(null, { titulo: 'Quadro de contratos', itens: () => { if (S.contrato) { const c = S.contrato, p = Math.round(c.n * INIMIGOS[c.id].xp * 1.3); return [{ nome: `Abater ${c.n}: ${INIMIGOS[c.id].nome}`, desc: `${c.f} de ${c.n} feitos. Paga ${p} moedas.`, btn: c.f >= c.n ? 'Receber' : 'Desistir', fn: () => { if (c.f >= c.n) { S.moeda += p; G.addXp(p); sfx('nivel'); } S.contrato = null; } }]; }
+    const n = acesos(S), pool = [['lobo', 4], ['saqueador', 5], ['aranha', 4], ['escorpiao', 5], ['afogado', 5], ['draugr', 3], ['cinzento', 4]].slice(0, 3 + n); return pool.slice(-3).map(([id, q]) => ({ nome: `Abater ${q}: ${INIMIGOS[id].nome}`, desc: `${ESPECIES[id][1]} Paga ${Math.round(q * INIMIGOS[id].xp * 1.3)} moedas.`, btn: 'Aceitar', fn: () => { S.contrato = { id, n: q, f: 0 }; } })); } });
+}
+export async function conversa(G, npc) {
+  const { S } = G, id = npc.id, n = acesos(S); if (npc.recruta) return recrutar(G, id);
+  if (id === 'zuri') { if (!S.q.intro) return intro(G); if (S.lit.includes('mae')) return talk(id, 'Dona Zuri', ['Esta noite não acendi vela nenhuma. Não precisei.', 'Seu pai teria chorado, Nilo. Depois teria reclamado do óleo.']); if (n === 5) return talk(id, 'Dona Zuri', ['A muralha de sombra no sul caiu. Ela sabe que vocês vêm.', 'Quando o chão marcar vermelho, saiam. Não negociem com a Maré.']); return talk(id, 'Dona Zuri', [['O Farol do Musgo fica a oeste. Raiz-Velha é lento, mas a terra obedece a ele.', 'Um aceso. O próximo é o da Duna, a leste. Cuidado com o que dorme na areia.', 'O Farol do Brejo fica a sudoeste. Não confiem na água parada.', 'Ao norte, a neve. Bruma perdeu os filhotes no apagão. Lutem com respeito.', 'Falta o das Cinzas, a nordeste. Se Dorn estiver com vocês, prepare-o.'][n], 'E gastem os pontos de nível no menu antes de sair.']); }
   if (id === 'baku') {
-    if (!S.q.baku) { S.q.baku = 1; await talk(id, 'Baku', ['Essa espada aí? Isso é um palito de dente, garoto.', 'Me traga 4 minérios que eu faço uma de verdade. É a pedra com pontos alaranjados. Tem perto das trilhas.']); if (S.inv.ferro < 4) return; }
-    if (S.q.baku === 1) {
-      if (S.inv.ferro < 4) return talk(id, 'Baku', [`Você tem ${S.inv.ferro} de 4 minérios. A forja espera.`]);
-      S.inv.ferro -= 4; S.q.baku = 2; give(G, 'temperada'); S.equip.arma = 'temperada'; G.refresh(); G.addXp(30);
-      return talk(id, 'Baku', ['Isso! Escuta esse som. Toma, já está na sua mão.', 'Se trouxer mais minério e umas moedas, eu afio qualquer lâmina sua.']);
-    }
-    return openMenu(null, { titulo: 'Forja do Baku', itens: () => {
-      const c = forja(S.forja), max = S.forja >= 6;
-      return [{ nome: max ? 'Lâmina no limite' : `Afiar para +${S.forja + 1}`, desc: max ? 'Não dá para afiar mais que isso.' : `Ataque +3 em qualquer espada. Custa ${c.ferro} minérios (você tem ${S.inv.ferro}) e ${c.moeda} moedas.`, btn: 'Afiar', off: max || S.inv.ferro < c.ferro || S.moeda < c.moeda, fn: () => { S.inv.ferro -= c.ferro; S.moeda -= c.moeda; S.forja++; G.refresh(); sfx('nivel'); } }];
-    } });
+    if (!S.q.baku) { S.q.baku = 1; await talk(id, 'Baku', ['Isso no seu cinto não é espada. É uma desculpa.', 'Traga 4 minérios. A pedra boa tem veios cor de brasa. O resto é comigo.']); if (S.inv.ferro < 4) return; }
+    if (S.q.baku === 1) { if (S.inv.ferro < 4) return talk(id, 'Baku', [`Você tem ${S.inv.ferro} de 4. A forja não espera, mas eu espero.`]); S.inv.ferro -= 4; S.q.baku = 2; give(G, 'temperada'); S.arma.nilo = 'temperada'; G.refresh(); G.addXp(30); return talk(id, 'Baku', ['Ouça. Aço bom canta em uma nota só.', 'Já está na sua mão. Traga mais e eu melhoro o que vocês tiverem.']); }
+    return openMenu(null, { titulo: 'Forja de Baku', itens: () => { const c = forja(S.forja), max = S.forja >= 8; return [{ nome: max ? 'Fio no limite' : `Afiar armas para +${S.forja + 1}`, desc: max ? 'Não há mais o que tirar deste aço.' : `Ataque +3 para o grupo. Custa ${c.ferro} minérios (tem ${S.inv.ferro}) e ${c.moeda} moedas (tem ${S.moeda}).`, btn: 'Afiar', off: max || S.inv.ferro < c.ferro || S.moeda < c.moeda, fn: () => { S.inv.ferro -= c.ferro; S.moeda -= c.moeda; S.forja++; G.refresh(); sfx('nivel'); } },
+      ...(S.bag.includes('couro') ? [] : [{ nome: EQUIP.couro.nome, desc: `Defesa +3. Custa 5 peles (tem ${S.inv.pele}).`, btn: 'Fazer', off: S.inv.pele < 5, fn: () => { S.inv.pele -= 5; give(G, 'couro'); } }]), ...(S.bag.includes('placas') ? [] : [{ nome: EQUIP.placas.nome, desc: `Defesa +9. Custa 14 minérios (tem ${S.inv.ferro}), 8 peles (tem ${S.inv.pele}) e 300 moedas.`, btn: 'Fazer', off: S.inv.ferro < 14 || S.inv.pele < 8 || S.moeda < 300, fn: () => { S.inv.ferro -= 14; S.inv.pele -= 8; S.moeda -= 300; give(G, 'placas'); } }])]; } });
   }
-  if (id === 'mirela') return openMenu(null, { titulo: 'Banca da Mirela', itens: () => [
-    { nome: 'Comprar poção', desc: `Cura metade da vida dos dois. ${PRECO.pocao} moedas. Você tem ${S.inv.pocao}.`, btn: 'Comprar', off: S.moeda < PRECO.pocao, fn: () => { S.moeda -= PRECO.pocao; S.inv.pocao++; sfx('item'); } },
-    { nome: 'Preparar poção', desc: `Troque ${PRECO.erva} ervas-brasa por uma poção. Você tem ${S.inv.erva}.`, btn: 'Preparar', off: S.inv.erva < PRECO.erva, fn: () => { S.inv.erva -= PRECO.erva; S.inv.pocao++; sfx('cura'); } },
-    { nome: 'Vender gosma', desc: `6 moedas cada. Você tem ${S.inv.gosma}.`, btn: 'Vender', off: !S.inv.gosma, fn: () => { S.inv.gosma--; S.moeda += 6; sfx('item'); } },
-    ...(S.bag.includes('concha') ? [] : [{ nome: EQUIP.concha.nome, desc: `Amuleto. ${EQUIP.concha.desc} 120 moedas.`, btn: 'Comprar', off: S.moeda < 120, fn: () => { S.moeda -= 120; give(G, 'concha'); } }]),
-  ] });
-  if (id === 'tina') {
-    if (!S.q.tina) { S.q.tina = 1; await talk(id, 'Tina', ['Minhas galinhas fugiram quando a luz apagou! Eram três.', 'Uma gosta da floresta, outra foi para o lado das dunas e a última desceu para o sul.']); return; }
-    if (S.q.tina === 1 && S.gal.length < 3) return talk(id, 'Tina', [`Faltam ${3 - S.gal.length}. Elas ficam ciscando do lado de fora da cerca.`]);
-    if (S.q.tina === 1) { S.q.tina = 2; give(G, 'pena'); G.addXp(60); return talk(id, 'Tina', ['Pipoca, Canjica e Farofa! Vocês são demais!', 'Essa pena caiu da Canjica. Quem usa corre mais. Sério. Coloque na mochila.']); }
-    return talk(id, 'Tina', ['A Farofa botou um ovo azul hoje. Acho que ela viu coisa demais.']);
-  }
-  if (!S.q.olavo) { S.q.olavo = 1; return talk('olavo', 'Seu Olavo', ['Não durmo há dias. De noite, espectros rondam a cerca e sussurram meu nome.', 'Derrubem três deles, faz favor. Dá para esperar a noite na fogueira.']); }
-  if (S.q.olavo === 1 && S.espectros < 3) return talk('olavo', 'Seu Olavo', [`Foram ${S.espectros} de 3. Eles só aparecem à noite, longe das casas.`]);
-  if (S.q.olavo === 1) { S.q.olavo = 2; give(G, 'trevo'); G.addXp(90); return talk('olavo', 'Seu Olavo', ['Que silêncio bonito. Hoje eu durmo.', 'Fiquem com meu broche. Me deu sorte a vida inteira.']); }
-  return talk('olavo', 'Seu Olavo', ['Zzz... hã? Ah, são vocês. Boa noite. Ou bom dia.']);
+  if (id === 'mirela') return openMenu(null, { titulo: 'Botica da Mirela', itens: () => [{ nome: 'Comprar poção', desc: `Cura metade da vida do grupo. ${PRECO.pocao} moedas. Você tem ${S.inv.pocao}.`, btn: 'Comprar', off: S.moeda < PRECO.pocao, fn: () => { S.moeda -= PRECO.pocao; S.inv.pocao++; sfx('item'); } }, { nome: 'Destilar poção', desc: `${PRECO.erva} ervas-brasa por uma poção. Você tem ${S.inv.erva}.`, btn: 'Destilar', off: S.inv.erva < PRECO.erva, fn: () => { S.inv.erva -= PRECO.erva; S.inv.pocao++; sfx('cura'); } }, { nome: 'Vender pele', desc: `9 moedas cada. Você tem ${S.inv.pele}.`, btn: 'Vender', off: !S.inv.pele, fn: () => { S.inv.pele--; S.moeda += 9; sfx('item'); } }, ...(S.bag.includes('concha') ? [] : [{ nome: EQUIP.concha.nome, desc: `Amuleto. ${EQUIP.concha.desc} 120 moedas.`, btn: 'Comprar', off: S.moeda < 120, fn: () => { S.moeda -= 120; give(G, 'concha'); } }])] });
+  if (id === 'tina') { if (!S.q.tina) { S.q.tina = 1; return talk(id, 'Capitã Tina', ['Vinte e seis anos no mar e nunca perdi um navio. Perdi a Aurora em nove minutos.', 'O farol piscou e apagou. Eu vi a pedra. Não deu tempo.', 'Três dos meus não têm nem túmulo. As medalhas deles devem ter ido parar na costa e nas trilhas. Tragam para mim, por favor.']); } if (S.q.tina === 1 && S.gal.length < 3) return talk(id, 'Capitã Tina', [`Faltam ${3 - S.gal.length}. Eu marquei no seu mapa onde a corrente costuma deixar as coisas.`]); if (S.q.tina === 1) { S.q.tina = 2; give(G, 'pena'); G.addXp(80); return talk(id, 'Capitã Tina', ['Joana. Pedro. O menino Caio, que mentiu a idade para embarcar.', 'Agora têm nome na pedra. Fiquem com a minha medalha. Eu não vou precisar dela em terra.']); } return talk(id, 'Capitã Tina', ['Quando o Farol-Mãe acender, eu construo outro barco. Menor.']); }
+  if (id === 'olavo') { if (!S.q.olavo) { S.q.olavo = 1; return talk(id, 'Olavo', ['Guardo este portão há quarenta anos. Nunca tive medo de nada que sangrasse.', 'O que ronda agora não sangra. E me chama pelo nome.', 'Derrubem três. À noite, longe da paliçada. Na fogueira dá para esperar escurecer. E se virem a Kaira na trilha do oeste, digam que o velho ainda está de pé.']); } if (S.q.olavo === 1 && S.espectros < 3) return talk(id, 'Olavo', [`Foram ${S.espectros} de 3. Eles só existem no escuro.`]); if (S.q.olavo === 1) { S.q.olavo = 2; give(G, 'trevo'); G.addXp(110); return talk(id, 'Olavo', ['Silêncio. Tinha esquecido como era.', 'Era da minha mulher. Protegeu ela por trinta anos. Agora é de vocês.']); } return talk(id, 'Olavo', ['Boa noite. Ou bom dia. Neste posto dá no mesmo.']); }
+  if (id === 'celene') { G.heal(); sfx('cura'); if (!S.q.celene) { S.q.celene = 1; S.inv.pocao += 3; await talk(id, 'Irmã Celene', ['Entrem. O fogo é pouco, mas é de graça.', 'Rezo por Bruma toda noite. Ela carregava crianças perdidas montanha abaixo. Agora as pessoas sobem com lanças.', 'Se for preciso, que seja rápido. Levem estes frascos.']); toast('Você recebeu: 3 poções'); G.save(); return; } return talk(id, 'Irmã Celene', ['Suas feridas estão limpas. As outras, só o tempo.']); }
+  if (id === 'voss') { const esp = S.especies.length, R = [[8, () => { S.moeda += 80; toast('Você recebeu: 80 moedas'); }], [16, () => give(G, 'dente')], [24, () => { S.pts += 4; toast('Você recebeu: 4 pontos de atributo'); }], [32, () => { S.moeda += 600; S.pts += 4; toast('Você recebeu: 600 moedas e 4 pontos'); }]]; if (!S.q.voss) { S.q.voss = 1; await talk(id, 'Voss', ['Shhh. A garça está quase... pronto, espantaram.', 'Vim catalogar os bichos desta ilha. Aí o mundo acabou e ninguém me avisou.', 'Observem de perto cada criatura que encontrarem, viva de preferência. Eu pago por conhecimento. Ninguém mais paga.']); } let any = false; while (S.q.voss <= 4 && esp >= R[S.q.voss - 1][0]) { R[S.q.voss - 1][1](); S.q.voss++; any = true; } if (any) { sfx('nivel'); return talk(id, 'Voss', ['Magnífico. Isto muda três capítulos inteiros!']); } return talk(id, 'Voss', [S.q.voss > 4 ? 'O livro está completo. Vou dedicar a vocês. Em letra pequena.' : `${esp} espécies até agora. Quando chegar a ${R[S.q.voss - 1][0]}, volte aqui.`]); }
 }
-
 export async function acender(G, id) {
-  const { S } = G; S.lit.push(id); G.world.setLit(id); sfx('farol'); toast(`${POI[id].nome} aceso!`, true); G.heal(); G.addXp(50); G.save();
-  if (id === 'mae') {
-    await new Promise(r => setTimeout(r, 2600));
-    await talk('luma', 'Luma', ['Conseguimos. Olha o mar, Nilo... ele voltou a ser azul.']);
-    await talk('nilo', 'Nilo', ['Eu bati, você iluminou.']);
-    await endScreen('A ilha brilha de novo', 'Os quatro faróis estão acesos e a Maré Sem Lua voltou para o fundo. Obrigado por jogar! Você pode continuar explorando, terminar as missões da vila e afiar a sua lâmina.', 'Continuar na ilha');
-    return;
-  }
-  const m = MAGIAS.find(q => q.farol === id);
-  await talk('luma', 'Luma', [{ floresta: 'A luz do Musgo é morninha... Sinto a seiva correndo. Agora posso curar a gente!', deserto: 'O vento das dunas está dançando na minha mão. Vou puxar todo mundo para o centro!', neve: 'Brrr! Gelo na ponta dos dedos. Quero ver bicho andar congelado.' }[id]]);
-  toast(`Luma aprendeu ${m.nome}`);
-  if (S.lit.length === 3) { G.world.barrier.visible = false; await talk('luma', 'Luma', ['Você ouviu isso? A barreira no sul caiu. O Farol-Mãe está nos esperando.']); }
+  const { S } = G; S.lit.push(id); G.world.setLit(id); sfx('farol'); toast(`${POI[id].nome} aceso`, true); G.heal(); G.addXp(60); G.save(); const tem = h => S.herois.includes(h);
+  if (id === 'mae') { await new Promise(r => setTimeout(r, 2800)); await talk('luma', 'Luma', ['A lanterna apagou. Gastei tudo.', 'Olhe o mar, Nilo.']); await talk('nilo', 'Nilo', ['Está calmo.']); if (tem('dorn')) await talk('dorn', 'Dorn', ['Desta vez, eu fiquei.']); await endScreen('A ilha respira', 'Seis luzes cortam a noite e a Maré Sem Lua voltou para o fundo. Na vila, alguém começou a serrar madeira para um barco novo. Obrigado por jogar. Há contratos, ruínas e espécies esperando por vocês.', 'Continuar na ilha'); return; }
+  const f = { floresta: [['nilo', 'Nilo', ['A lâmpada tem a marca da mão dele no latão. Ele ficou até o fim.']], ['luma', 'Luma', ['A chama lembra dele. E me ensinou a fechar feridas.']]], deserto: [['luma', 'Luma', ['O vento daqui carregava caravanas. Agora carrega o que eu mandar.']]], pantano: [['luma', 'Luma', ['Nem tudo que afunda morre. Agora consigo chamar de volta quem cair.']]], neve: [['nilo', 'Nilo', ['Ela protegia a torre. Era só isso que ela sabia fazer.']], ['luma', 'Luma', ['Deixou o frio comigo. Vou usar bem.']]], cinzas: [tem('dorn') ? ['dorn', 'Dorn', ['Descanse, senhor. A guarda foi rendida.']] : ['nilo', 'Nilo', ['Quarenta armaduras em volta da torre. Nenhuma virada para a saída.']], ['luma', 'Luma', ['Minha faísca cresceu. Afastem-se quando eu avisar.']]] }[id]; for (const l of f) await talk(...l);
+  const m = MAGIAS.find(q => q.farol === id); toast(m ? `Luma aprendeu ${m.nome}` : DONS[id]); if (acesos(S) === 5) { G.world.barrier.visible = false; await talk('luma', 'Luma', ['Ouviram? A sombra no sul se partiu. O Farol-Mãe está aberto.', `${NUM[5]} luzes. Falta uma.`]); }
 }
