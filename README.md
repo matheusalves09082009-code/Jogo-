@@ -56,3 +56,7 @@ Abra `http://localhost:8000` no navegador. Para jogar no celular, publique a pas
 Nenhuma imagem é carregada: todos os personagens são gerados por código quando o jogo abre.
 
 Usa [three.js](https://threejs.org) (licença MIT) e as fontes Grenze Gotisch e Alegreya Sans (licença OFL), incluídas na pasta.
+
+## Floresta dos Goblins RPG (v10)
+
+Outro jogo, em um arquivo só: `Floresta_dos_Goblins_RPG_v10.html`. Basta abrir no navegador, sem servidor e sem internet. Ele continua os saves da v9 quando é aberto no mesmo endereço.
