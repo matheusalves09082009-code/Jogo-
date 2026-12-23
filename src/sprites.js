@@ -1,6 +1,6 @@
 // Quem existe na ilha: esqueletos, roupas, armas, animais e chefes, mais as texturas de folha e capim.
 import * as THREE from '../vendor/three.module.min.js';
-import { Rig, bakeSheet, bakePortrait, MAT } from './bake.js';
+import { Rig, buildModel, bakePortrait, MAT } from './bake.js';
 import { clamp, lerp, rng } from './util.js';
 const { pano, couro, metal, pele, pelo, luz, osso } = MAT, sin = Math.sin, cos = Math.cos, PI = Math.PI;
 
@@ -79,6 +79,12 @@ function human(s) {
   } else {
     r.ell('head', 0, .12, -.005, .082, .108, .1, sk, pele).ell('head', 0, .055, .02, f ? .056 : .067, .062, .072, sk, pele).ell('head', 0, .025, .055, f ? .026 : .036, .022, .03, sk, pele);
     r.cap('head', 0, .115, .092, 0, .082, .116, .011, .0155, sk, pele); for (const x of [-1, 1]) { r.ell('head', x * .084, .1, -.005, .012, .03, .02, sk, pele); r.ell('head', x * .034, .112, .082, .02, .012, .015, 0xe8e0d4, pele).ell('head', x * .033, .111, .094, .0095, .0105, .006, s.olho || 0x2a1c14, s.olhoLuz ? luz : pele); r.cap('head', x * .016, .134, .097, x * .054, .137 + (f ? .004 : 0), .08, f ? .006 : .009, .006, s.hairC || 0x2a1d16, pelo); }
+    if (!s.elmo && !s.sombra) { // rosto em pixels: pele, sobrancelha, olho, nariz e boca
+      const R = r.rosto = [], esc = (h, k) => '#' + new THREE.Color(h).multiplyScalar(k).getHexString(), px = (x, y, h, m = pele) => { R.push([x, y, h, m]); if (x) R.push([-x, y, h, m]); }, hc = s.hairC || 0x2a1d16;
+      for (let y = 1; y < 7; y++) for (let x = 0; x < 3; x++) px(x, y, sk); for (let y = 2; y < 5; y++) px(3, y, esc(sk, .8)); px(0, 3, esc(sk, .72)); px(1, 6, hc, pelo); px(2, 6, hc, pelo); px(2, 5, 0xcfc8bc); px(1, 5, s.olho || 0x2a1c14, s.olhoLuz ? luz : pele); px(2, 4, esc(sk, .78));
+      if (s.barba) { for (const [x, y] of [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [1, 1], [2, 2], [3, 1], [3, 2], [3, 3], [1, 2]]) px(x, y, s.barba, pelo); px(0, 2, s.barba, pelo); px(0, 1, 0x6d3a30); } else { px(0, 1, f ? 0x9a4a42 : 0x7a4238); px(1, 1, f ? 0x9a4a42 : 0x7a4238); }
+      if (s.pintura) px(2, 3, s.pintura); if (s.cicatriz) R.push([2, 4, 0xd9988a, pele], [2, 3, 0xd9988a, pele]);
+    }
     r.box('head', 0, .048, .09, .04, .008, .012, f ? 0x9a4a42 : 0x6d3a30, pele); if (s.cicatriz) r.cap('head', .05, .165, .078, .042, .06, .088, .005, .004, 0xd9988a, pele); if (s.pintura) for (const x of [-1, 1]) r.cap('head', x * .03, .088, .094, x * .055, .075, .078, .006, .006, s.pintura, pele);
   }
   const hc = s.hairC, H = s.hair;
@@ -89,7 +95,7 @@ function human(s) {
     if (H === 'tranca') { r.ell('hair1', 0, .06, -.02, .045, .045, .045, hc, pelo); for (let i = 0; i < 4; i++) r.ell(i < 2 ? 'hair1' : 'hair2', 0, (i % 2) * -.1 - .02, -.03, .036 - i * .003, .06, .034, hc, pelo); r.box('hair2', 0, -.16, -.03, .05, .025, .05, 0xb08a3c, metal); for (const x of [-1, 1]) r.cap('head', x * .078, .15, .045, x * .086, .03, .05, .016, .006, hc, pelo); }
     if (H === 'coque') r.ell('head', 0, .23, -.09, .055, .05, .055, hc, pelo);
   }
-  if (s.barba) { r.ell('head', 0, .035, .045, .07, .055, .06, s.barba, pelo).cap('head', 0, .02, .07, 0, -.04 - (s.barbaL || 0), .075, .045, .012, s.barba, pelo); r.cap('head', -.035, .062, .096, .035, .062, .096, .011, .011, s.barba, pelo); }
+  if (s.barba) { r.ell('head', 0, .025, .03, .062, .042, .056, s.barba, pelo).cap('head', 0, .01, .055, 0, -.035 - (s.barbaL || 0), .06, .04, .012, s.barba, pelo); }
   if (s.capuz) { const h = s.capuz; r.ell('head', 0, .125, -.045, .112, .135, .118, h, pano).cone('head', .1, -.08, .1, .17, h, pano, 1, .85, -.02, [.75, 4.78]).cap('head', -.085, .05, .055, 0, .24, .06, .024, .026, h, pano).cap('head', .085, .05, .055, 0, .24, .06, .024, .026, h, pano).cap('head', 0, .22, -.08, 0, .19, -.19, .06, .012, h, pano).ell('chest', 0, .24, -.01, .17 * b, .065, .13, h, pano); if (s.sombra) r.ell('head', 0, .11, .03, .078, .1, .07, 0x08070c, pele); }
   if (s.elmo) { const e = s.elmo; r.ell('head', 0, .14, -.005, .1, .115, .118, e, metal).box('head', 0, .19, 0, .018, .16, .25, 0xaab0b6, metal); if (s.visor) r.box('head', 0, .07, .055, .165, .14, .115, e, metal).box('head', 0, .115, .112, .13, .016, .02, s.visorLuz || 0x0a0808, s.visorLuz ? luz : pele).box('head', 0, .07, .115, .014, .13, .012, 0xaab0b6, metal); else r.box('head', 0, .11, .108, .02, .11, .02, e, metal); if (s.pluma) for (let i = 0; i < 6; i++) r.ell('head', 0, .26 - i * .012, .05 - i * .05, .022, .055, .035, s.pluma, pelo); }
   if (s.chifre) for (const x of [-1, 1]) { r.cap('head', x * .07, .19, 0, x * .19, .26, -.02, .034, .026, s.chifre, osso).cap('head', x * .19, .26, -.02, x * .2, .42, .04, .026, .005, s.chifre, osso); }
@@ -253,7 +259,7 @@ const BUG = {
   deserto: { r: 1, H: .75, perna: 1.5, pares: 3, c: 0x1c2428, d: 0x3a3228, corno: 1, asaC: 0x1f5f64, fio: 0x58d8c0, fina: .13, olhos: 2, olho: 0xffb02a }, pantano: { r: .72, H: .95, perna: 1.9, c: 0x1f2320, d: 0x384038, abd: 1, pelo: 1, olhos: 4, olho: 0xb8ff4a, marca: 0x7dff3a, fina: .085 },
 };
 
-/* ================= Folhas de sprites sob demanda ================= */
+/* ================= Modelos sob demanda ================= */
 const cache = {}, faces = {}; let arming = {};
 const heroSpec = id => ({ ...GENTE[id], ...(id === 'nilo' ? ROUPA[arming.roupa] || {} : {}), arma: arming[id] || GENTE[id].arma });
 export function setGear(g) { arming = g; }
@@ -269,14 +275,14 @@ const def = id => {
 const bossDef = id => { if (BUG[id]) { const s = BUG[id], k = s.r + s.perna; return { rig: () => bug(s), anims: bugPose(s), w: k * 2.4, h: k * 2.05, anchor: .38, ppu: 38 }; } const [s, st, m, k] = BOSS[id]; return { rig: () => human(s), anims: mobAnims(st, m), w: 3.1, h: 3.2, anchor: .24, ppu: 38 * Math.min(k, 2.1), scale: k }; };
 export function getSheet(id) {
   const key = GENTE[id] ? id + (arming[id] || '') + (id === 'nilo' ? arming.roupa : '') : id; if (cache[key]) return cache[key];
-  const boss = id.startsWith('chefe-'), d = boss ? bossDef(id.slice(6)) : def(id), sh = bakeSheet(d.rig(), d); sh.scale = d.scale || 1;
-  if (HEROIS.includes(id)) for (const k in cache) if (cache[k].dono === id) { cache[k].rt.dispose(); delete cache[k]; } // troca de arma libera a folha antiga
+  const boss = id.startsWith('chefe-'), d = boss ? bossDef(id.slice(6)) : def(id), k = d.scale || 1, sh = buildModel(d.rig(), { ...d, tam: boss ? .066 / k : Math.min(.042, d.w / 46) }); sh.scale = k;
+  if (HEROIS.includes(id)) for (const k in cache) if (cache[k].dono === id) { cache[k].geo.dispose(); delete cache[k]; } // troca de arma libera o modelo antigo
   sh.dono = id; return cache[key] = sh;
 }
-// Mantém na memória só as folhas em uso e as mais recentes (cada uma ocupa alguns megabytes).
+// Mantém na memória só os modelos em uso e os mais recentes.
 let relogio = 0; export const useSheet = (sh, n) => { sh.refs = (sh.refs || 0) + n; sh.used = ++relogio; };
-export function trimSheets(max) { const l = Object.keys(cache).filter(k => !(cache[k].refs > 0) && !HEROIS.includes(cache[k].dono)).sort((a, b) => (cache[a].used || 0) - (cache[b].used || 0)); while (l.length > max) { const k = l.shift(); cache[k].rt.dispose(); delete cache[k]; } }
-export function portrait(id) { const fk = id + (arming[id] || '') + (id === 'nilo' ? arming.roupa : ''); if (faces[fk]) return faces[fk]; const d = def(id), s = d.rig(), P = d.anims.idle[1](0); return faces[fk] = bakePortrait(s, P, d.face); }
+export function trimSheets(max) { const l = Object.keys(cache).filter(k => !(cache[k].refs > 0) && !HEROIS.includes(cache[k].dono)).sort((a, b) => (cache[a].used || 0) - (cache[b].used || 0)); while (l.length > max) { const k = l.shift(); cache[k].geo.dispose(); delete cache[k]; } }
+export function portrait(id) { const fk = id + (arming[id] || '') + (id === 'nilo' ? arming.roupa : ''); if (faces[fk]) return faces[fk]; const d = def(id), s = d.rig(), P = d.anims.idle[1](0); return faces[fk] = bakePortrait(s, P, { ...d.face, tam: Math.min(.042, d.w / 46) }); }
 
 /* ================= Texturas ================= */
 const canvasTex = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); const t = new THREE.CanvasTexture(cv); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; };

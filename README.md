@@ -1,6 +1,6 @@
 # Ilha dos Faróis
 
-RPG de ação de fantasia sombria para celular: mundo 3D aberto com personagens em sprites 2D. Roda direto no navegador, sem instalação.
+RPG de ação de fantasia sombria para celular: mundo 3D aberto com personagens em pixel art 3D. Roda direto no navegador, sem instalação.
 
 **História:** os cinco faróis da ilha se apagaram na mesma noite, e os afogados começaram a voltar andando. Nilo e Luma partem para reacender as torres antes que a Maré Sem Lua tome tudo.
 
@@ -44,7 +44,8 @@ Abra `http://localhost:8000` no navegador. Para jogar no celular, publique a pas
 | --- | --- |
 | `src/game.js` | Laço principal, câmera, luz, combate e salvamento |
 | `src/world.js` | Relevo, biomas, vegetação, construções, água, céu e clima |
-| `src/bake.js` | Converte esqueletos 3D em folhas de sprites com relevo |
+| `src/voxel.js` | Transforma cada personagem em cubinhos coloridos |
+| `src/bake.js` | Esqueletos, poses e retratos |
 | `src/sprites.js` | Corpos, roupas, armas, animais e poses |
 | `src/fauna.js` | Comportamento da vida selvagem |
 | `src/data.js` | Heróis, armas, inimigos, chefes e espécies (mexa aqui para balancear) |

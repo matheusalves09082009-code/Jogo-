@@ -1,8 +1,8 @@
-// Fábrica de sprites: monta um boneco 3D articulado, fotografa cada pose em baixa
-// resolução e guarda cor + relevo (normais) num atlas 2D. No jogo só existe o sprite.
+// Fábrica de personagens: monta o boneco articulado, converte em cubinhos e calcula as poses.
 import * as THREE from '../vendor/three.module.min.js';
+import { voxelGeometry } from './voxel.js';
 
-export const PITCH = .45, DIRS = 5, MAXB = 30;
+export const MAXB = 30;
 export const MAT = { pano: 0, couro: 1, metal: 2, pele: 3, pelo: 4, luz: 5, osso: 6 };
 const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Eu = new THREE.Euler(), C = new THREE.Color();
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), ONE = V(1, 1, 1);
@@ -49,23 +49,20 @@ export class Rig {
     const put = (n, A, B) => { Q.setFromUnitVectors(V(0, -1, 0), B.clone().sub(A).normalize()); this.mats[ix[n]].compose(A, Q, ONE); }; put('arm' + side, S, E); put('fore' + side, E, W);
     this.mats[ix['hand' + side]].copy(this.mats[ix[from]]).setPosition(W);
   }
-  geometry() {
-    if (this.g) return this.g; const g = this.g = new THREE.BufferGeometry(), f = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
-    f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('aB', this.b, 1); f('aM', this.m, 1); return g;
-  }
+  geometry(tam) { return voxelGeometry(this, tam); }
 }
 
-const VERT = `in vec3 color; in float aB, aM; uniform mat4 uB[${MAXB}]; uniform mat4 uV; uniform vec4 uF; out vec3 vN, vC, vL; out float vM, vZ;
-  void main(){ mat4 b=uB[int(aB+.5)]; vec4 w=uV*b*vec4(position,1.); vN=mat3(uV)*mat3(b)*normal; vC=color; vL=position+aB*3.7; vM=aM; vZ=w.z;
+const VERT = `in vec3 color, aI; uniform mat4 uB[${MAXB}]; uniform mat4 uV; uniform vec4 uF; out vec3 vN, vC, vL; out float vM, vZ;
+  void main(){ mat4 b=uB[int(aI.x+.5)]; vec4 w=uV*b*vec4(position,1.); vN=mat3(uV)*mat3(b)*normal; vC=color; vL=position/aI.z-normal*.5; vM=aI.y; vZ=w.z;
     gl_Position=vec4(w.x*uF.x, w.y*uF.y+uF.z, -w.z/uF.w, 1.); }`;
 const FRAG = `precision highp float; in vec3 vN, vC, vL; in float vM, vZ; uniform float uD; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
   float h(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
   float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
-  void main(){ vec3 n=normalize(gl_FrontFacing?vN:-vN); vec3 L=normalize(vec3(-.45,.75,.6)); float l=dot(n,L), m=floor(vM+.5); vec3 c=vC;
+  void main(){ vec3 cL=floor(vL+.5)*.043; vec3 n=normalize(gl_FrontFacing?vN:-vN); vec3 L=normalize(vec3(-.45,.75,.6)); float l=dot(n,L), m=floor(vM+.5); vec3 c=vC;
     float t=l<-.15?.6:l<.2?.8:l<.62?1.:1.17;
-    if(m<.5) c*=.88+.24*ns(vL*vec3(34.,12.,34.)); else if(m<1.5) c*=.78+.4*ns(vL*26.);
-    else if(m<2.5){ float s=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),14.); t=l<-.1?.45:l<.3?.75:1.; c=c*(.85+.25*ns(vL*40.))+s*.5; }
-    else if(m<3.5) c*=.94+.1*ns(vL*30.); else if(m<4.5) c*=.66+.62*ns(vL*vec3(46.,15.,30.)); else if(m>5.5) c*=.76+.4*ns(vL*20.);
+    if(m<.5) c*=.88+.24*ns(cL*vec3(34.,12.,34.)); else if(m<1.5) c*=.78+.4*ns(cL*26.);
+    else if(m<2.5){ float s=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),14.); t=l<-.1?.45:l<.3?.75:1.; c=c*(.85+.25*ns(cL*40.))+s*.5; }
+    else if(m<3.5) c*=.94+.1*ns(cL*30.); else if(m<4.5) c*=.66+.62*ns(cL*vec3(46.,15.,30.)); else if(m>5.5) c*=.76+.4*ns(cL*20.);
     float e=0.; if(m>4.5&&m<5.5){ t=1.; e=1.; } else { vec3 cool=vec3(.92,.96,1.12); if(t<.9) c*=cool; c+= (1.-smoothstep(.0,.42,n.z))*max(n.y,0.)*.05; }
     o0=vec4(sqrt(clamp(c*t,0.,1.)),.5+e*.5); o1=vec4(n*.5+.5, clamp(.5+vZ/uD,.0,1.)); }`;
 const QV = 'out vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
@@ -96,19 +93,16 @@ function end(s) { R.setRenderTarget(s.rt); R.autoClear = s.ac; R.shadowMap.enabl
 function shot(rig, pose, ang, pitch) { rig.solve(pose); rig.mats.forEach((m, i) => bakeMat.uniforms.uB.value[i].copy(m)); bakeMat.uniforms.uV.value.makeRotationX(pitch).multiply(M2.makeRotationY(ang)); R.render(scene, cam); }
 function finish(raw, mat, w, h) { const out = target(w, h, false), m = qScene.children[0]; m.material = mat; mat.uniforms.a.value = raw.textures[0]; mat.uniforms.b.value = raw.textures[1]; mat.uniforms.px.value.set(1 / w, 1 / h); mat.uniforms.uD.value = bakeMat.uniforms.uD.value; R.setRenderTarget(out); R.clear(); R.render(qScene, cam); raw.dispose(); return out; }
 
-// anims: { nome: [quadros, u => pose] }; w e h em unidades do mundo.
-export function bakeSheet(rig, { anims, w = 2.8, h = 2.8, ppu = 44, anchor = .2 }) {
-  const cw = Math.round(w * ppu), ch = Math.round(h * ppu), list = [], map = {};
-  for (const k in anims) { map[k] = { i: list.length, n: anims[k][0] }; for (let f = 0; f < anims[k][0]; f++) list.push(anims[k][1](anims[k][0] > 1 ? f / (k === 'run' || k === 'idle' || k === 'fly' ? anims[k][0] : anims[k][0] - 1) : 0)); }
-  const n = list.length * DIRS, cols = Math.min(n, Math.floor(4096 / cw), Math.ceil(Math.sqrt(n * ch / cw))), rows = Math.ceil(n / cols), W = cols * cw, H = rows * ch, raw = target(W, H, true), s = begin(raw);
-  mesh.geometry = rig.geometry(); bakeMat.uniforms.uD.value = Math.max(w, h) * 2.4; bakeMat.uniforms.uF.value.set(2 / w, 2 / h, anchor * 2 - 1, Math.max(w, h) * 1.5);
-  for (let d = 0; d < DIRS; d++) list.forEach((p, f) => { const i = d * list.length + f, x = i % cols * cw, y = Math.floor(i / cols) * ch; raw.viewport.set(x, y, cw, ch); R.setRenderTarget(raw); shot(rig, p, d * Math.PI / 4, PITCH); });
-  const out = finish(raw, edge, W, H); end(s);
-  return { rt: out, tex: out.textures[0], nrm: out.textures[1], cols, rows, w, h, anchor, map, total: list.length };
+// Modelo de jogo: malha de cubinhos + matrizes dos ossos por quadro, calculadas quando usadas.
+// anims: { nome: [quadros, u => pose] }; tam = lado do cubo em unidades do mundo.
+const PASSOS = { idle: 24, run: 24, fly: 18 };
+export function buildModel(rig, { anims, tam = .042, w = 2.8 }) {
+  const geo = rig.geometry(tam), n = rig.bones.length, memo = {};
+  return { geo, n, w, frame(a, k) { if (!anims[a]) a = 'idle'; const q = PASSOS[a], t = q || (anims[a][0] > 1 ? 16 : 1), i = Math.min(t - 1, Math.floor(k * t)), id = a + i; if (memo[id]) return memo[id]; rig.solve(anims[a][1](t > 1 ? i / (q ? t : t - 1) : 0)); const f = memo[id] = new Float32Array(n * 16); rig.mats.forEach((m, j) => f.set(m.elements, j * 16)); return f; } };
 }
 // Retrato iluminado, devolvido como canvas.
-export function bakePortrait(rig, pose, { y = 1.6, span = .75, size = 96, ang = .45, pitch = .08 } = {}) {
-  const raw = target(size, size, true), s = begin(raw); mesh.geometry = rig.geometry(); bakeMat.uniforms.uD.value = 5; bakeMat.uniforms.uF.value.set(2 / span, 2 / span, -y * Math.cos(pitch) * 2 / span, 6);
-  shot(rig, pose, ang, pitch); const out = finish(raw, lit, size, size), b = new Uint8Array(size * size * 4); R.readRenderTargetPixels(out, 0, 0, size, size, b); end(s); out.dispose();
+export function bakePortrait(rig, pose, { y = 1.6, span = .75, size = 96, ang = .45, pitch = .08, tam = .024 } = {}) {
+  const raw = target(size, size, true), s = begin(raw); const geo = mesh.geometry = rig.geometry(tam); bakeMat.uniforms.uD.value = 5; bakeMat.uniforms.uF.value.set(2 / span, 2 / span, -y * Math.cos(pitch) * 2 / span, 6);
+  shot(rig, pose, ang, pitch); const out = finish(raw, lit, size, size), b = new Uint8Array(size * size * 4); R.readRenderTargetPixels(out, 0, 0, size, size, b); end(s); out.dispose(); geo.dispose();
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const x = cv.getContext('2d'), im = x.createImageData(size, size); for (let j = 0; j < size; j++) im.data.set(b.subarray((size - 1 - j) * size * 4, (size - j) * size * 4), j * size * 4); x.putImageData(im, 0, 0); return cv;
 }

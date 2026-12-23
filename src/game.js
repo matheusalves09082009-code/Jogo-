@@ -1,7 +1,7 @@
 // Núcleo: laço principal, câmera, combate, inimigos e salvamento.
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, dist, rng, hash } from './util.js';
-import { initBaker } from './bake.js';
+import { initBaker, MAXB } from './bake.js';
 import { getSheet, useSheet, trimSheets, setGear } from './sprites.js';
 import { createWorld, POI, LOCAIS, U, HALF, TAM, heightAt, biomeName, move, walkable } from './world.js';
 import { EQUIP, ITENS, INIMIGOS, CHEFES, MAGIAS, HEROIS, ESTILOS, BANDOS, HABITAT, TESOUROS, ESPECIES, xpPara } from './data.js';
@@ -55,7 +55,7 @@ const quadMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post), quadScene 
 const pass = (mat, to) => { quadMesh.material = mat; renderer.setRenderTarget(to); renderer.render(quadScene, quadCam); };
 let W = 1, HH = 1;
 function resize() {
-  W = innerWidth; HH = innerHeight; const px = Math.max(1 / Math.min(2, devicePixelRatio || 1), Math.min(W, HH) / (G.S.opt.leve ? 290 : 420)), w = Math.max(2, Math.round(W / px)), h = Math.max(2, Math.round(HH / px));
+  W = innerWidth; HH = innerHeight; const px = Math.max(1 / Math.min(2, devicePixelRatio || 1), Math.min(W, HH) / (G.S.opt.leve ? 330 : 520)), w = Math.max(2, Math.round(W / px)), h = Math.max(2, Math.round(HH / px));
   renderer.setPixelRatio(1); renderer.setSize(w, h, false); rt.setSize(w, h); const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2); b1.setSize(bw, bh); b2.setSize(bw, bh); post.uniforms.px.value.set(1 / w, 1 / h); bright.uniforms.px.value.set(1 / w, 1 / h); G.bw = 1 / bw; G.bh = 1 / bh;
   camera.aspect = W / HH; camera.fov = W < HH ? 46 : 34; camera.updateProjectionMatrix();
 }
@@ -65,35 +65,37 @@ function render() {
 const v = new THREE.Vector3();
 const project = (x, y, z) => { v.set(x, y, z).project(camera); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * HH }; };
 
-/* ---------- Personagens: sprite com relevo, iluminado pelo mundo ---------- */
-const uSunA = { value: 0 }, planeGeo = new THREE.PlaneGeometry(1, 1), blobGeo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), blobMat = new THREE.MeshBasicMaterial({ color: 0x05070c, transparent: true, opacity: .34, depthWrite: false });
-const UVV = 'varying vec2 vC; uniform vec4 uR; uniform float uF;', UVS = 'vC=uR.xy+vec2(uF>0.?uv.x:1.-uv.x,uv.y)*uR.zw;';
+/* ---------- Personagens: modelos de cubinhos articulados ---------- */
+const blobGeo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), blobMat = new THREE.MeshBasicMaterial({ color: 0x05070c, transparent: true, opacity: .34, depthWrite: false });
+const OSSOS = `attribute vec3 aI; uniform mat4 uB[${MAXB}];`;
 class Actor {
   constructor(id, shadow = true) {
-    this.u = { tM: { value: null }, tN: { value: null }, uR: { value: new THREE.Vector4() }, uF: { value: 1 }, uT: { value: new THREE.Vector4() } };
-    const m = this.mat = new THREE.MeshLambertMaterial(), d = this.dep = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    this.u = { uB: { value: new Float32Array(MAXB * 16) }, uT: { value: new THREE.Vector4() } }; this.ang = 0; this.novo = true;
+    const m = this.mat = new THREE.MeshLambertMaterial({ vertexColors: true }), d = this.dep = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + UVV).replace('#include <uv_vertex>', '#include <uv_vertex>\n' + UVS)
-        .replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 b=projectionMatrix*vec4(mvPosition.xyz*(1.-.75/length(mvPosition.xyz)),1.); gl_Position.z=b.z/b.w*gl_Position.w; }');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vC; uniform sampler2D tM,tN; uniform float uF; uniform vec4 uT; vec4 nT;')
-        .replace('#include <map_fragment>', 'vec4 cT=texture2D(tM,vC); if(cT.a<.5) discard; nT=texture2D(tN,vC); diffuseColor.rgb=cT.rgb*cT.rgb*1.5;')
-        .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize((nT.xyz*2.-1.)*vec3(uF,1.,1.)); vec3 nonPerturbedNormal=normal;')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*(nT.a*1.7+.09)+uT.rgb*uT.a;');
+      Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + OSSOS + ' varying vec3 vL,vO; varying float vM;')
+        .replace('#include <beginnormal_vertex>', 'mat4 osso=uB[int(aI.x+.5)]; vec3 objectNormal=normalize(mat3(osso)*normal);').replace('#include <begin_vertex>', 'vec3 transformed=(osso*vec4(position,1.)).xyz; vO=normal; vL=position/aI.z; vM=aI.y;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL,vO; varying float vM; uniform vec4 uT; float hv(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }')
+        // cada cubo tem um tom próprio e quinas levemente marcadas
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float mt=floor(vM+.5), luz=step(4.5,mt)*step(mt,5.5), tom=floor(hv(floor(vL-vO*.5+.5)+7.)*4.)/3.; vec3 q=abs(fract(vL+.5)-.5)*(1.-abs(vO)); float quina=smoothstep(.36,.5,max(q.x,max(q.y,q.z)));
+          float var=mt<.5?.2:mt<1.5?.34:mt<2.5?.3:mt<3.5?.1:.36; diffuseColor.rgb*=mix((1.-var*.5+var*tom)*(1.-quina*.2)*(mt>1.5&&mt<2.5?1.15:1.65),1.,luz);`)
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*(luz*1.7+.09)+uT.rgb*uT.a;');
     };
-    m.customProgramCacheKey = () => 'ator'; this.mesh = new THREE.Mesh(planeGeo, m);
-    d.onBeforeCompile = s => { Object.assign(s.uniforms, this.u, { uSunA }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uSunA; ' + UVV).replace('#include <begin_vertex>', UVS + ' vec3 transformed=vec3(position.x*cos(uSunA),position.y,-position.x*sin(uSunA)*1.);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vC; uniform sampler2D tM;').replace('#include <map_fragment>', 'if(texture2D(tM,vC).a<.5) discard;'); };
-    d.customProgramCacheKey = () => 'sombra'; this.mesh.customDepthMaterial = d; this.mesh.castShadow = shadow; scene.add(this.mesh); if (shadow) { this.blob = new THREE.Mesh(blobGeo, blobMat); scene.add(this.blob); } this.sheet(id);
+    m.customProgramCacheKey = () => 'ator'; this.mesh = new THREE.Mesh(blobGeo, m);
+    d.onBeforeCompile = s => { Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + OSSOS).replace('#include <begin_vertex>', 'vec3 transformed=(uB[int(aI.x+.5)]*vec4(position,1.)).xyz;'); };
+    d.customProgramCacheKey = () => 'sombra'; this.mesh.customDepthMaterial = d; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; scene.add(this.mesh); if (shadow) { this.blob = new THREE.Mesh(blobGeo, blobMat); scene.add(this.blob); } this.sheet(id);
   }
-  sheet(id) { const sh = getSheet(id); if (sh === this.sh) return; if (this.sh) useSheet(this.sh, -1); useSheet(sh, 1); this.sh = sh; this.u.tM.value = sh.tex; this.u.tN.value = sh.nrm; this.sw = sh.w * sh.scale; this.shh = sh.h * sh.scale; if (this.blob) this.blob.scale.setScalar(Math.min(1.5, this.sw * .15)); this.play('idle', 0, 0, false); }
-  play(a, k, dir, flip) { const { map, cols, rows, total } = this.sh, m = map[a] || map.idle, i = dir * total + m.i + Math.min(m.n - 1, Math.floor(k * m.n)); this.u.uR.value.set(i % cols / cols, Math.floor(i / cols) / rows, 1 / cols, 1 / rows); this.u.uF.value = flip ? -1 : 1; }
-  place(x, y, z, lift = 0) { const h = this.shh * G.stretch; this.mesh.position.set(x, y + lift + h * (.5 - this.sh.anchor), z); this.mesh.rotation.y = G.yaw; this.mesh.scale.set(this.sw, h, this.sw); if (this.blob) this.blob.position.set(x, y + .06, z); }
+  sheet(id) { const sh = getSheet(id); if (sh === this.sh) return; if (this.sh) useSheet(this.sh, -1); useSheet(sh, 1); this.sh = sh; this.mesh.geometry = sh.geo; this.mesh.scale.setScalar(sh.scale); if (this.blob) this.blob.scale.setScalar(Math.min(1.5, sh.w * sh.scale * .15)); this.novo = true; this.play('idle', 0, this.ang); }
+  // Mistura a pose atual com a nova para o movimento não dar trancos.
+  play(a, k, ang, seco) { const f = this.sh.frame(a, k), b = this.u.uB.value; if (this.novo) { b.set(f); this.ang = ang; this.novo = false; return; } const e = 1 - Math.exp(-26 * G.dt); for (let i = 0; i < f.length; i++) b[i] += (f[i] - b[i]) * e; if (seco) this.ang = ang; else { let d = (ang - this.ang) % 6.2832; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; this.ang += d * (1 - Math.exp(-18 * G.dt)); } }
+  place(x, y, z, lift = 0) { this.mesh.position.set(x, y + lift, z); this.mesh.rotation.y = this.ang; if (this.blob) this.blob.position.set(x, y + .06, z); }
   tint(hex, k) { const c = tc.set(hex); this.u.uT.value.set(c.r, c.g, c.b, k); }
   show(on) { this.mesh.visible = on; if (this.blob) this.blob.visible = on; }
   kill() { scene.remove(this.mesh); if (this.blob) scene.remove(this.blob); this.mat.dispose(); this.dep.dispose(); useSheet(this.sh, -1); this.sh = null; }
 }
 const tc = new THREE.Color();
-// Direção (0 = de frente … 4 = de costas) conforme o ângulo da câmera; o lado esquerdo é espelhado.
-function facing(o) { const c = Math.cos(G.yaw), s = Math.sin(G.yaw), side = o.fx * c - o.fz * s, away = -o.fx * s - o.fz * c, a = Math.atan2(side, -away); return [Math.min(4, Math.round(Math.abs(a) / Math.PI * 4)), a < 0]; }
+const facing = o => Math.atan2(o.fx, o.fz);
 
 /* ---------- Efeitos ---------- */
 const PN = 320, parts = Array.from({ length: PN }, () => ({ t: 0 })); let pi = 0;
@@ -130,7 +132,7 @@ let shake = 0, stop = 0, hurtK = 0;
 
 /* ---------- Estado ---------- */
 const G = window.jogo = {
-  S: load() || novo(), yaw: .35, pit: .5, stretch: 1.14, mp: 50, maxMp: 50, cds: [0, 0, 0, 0], enemies: [], npcs: [], heroes: [], medalhas: [], boss: null, near: null, mode: 'titulo', time: 0, buff: 0, luta: 0,
+  S: load() || novo(), yaw: .35, pit: .5, dt: .016, mp: 50, maxMp: 50, cds: [0, 0, 0, 0], enemies: [], npcs: [], heroes: [], medalhas: [], boss: null, near: null, mode: 'titulo', time: 0, buff: 0, luta: 0,
   info: renderer.info, objetivo: () => story.objetivo(G), missoes: () => story.missoes(G), bw: .1, bh: .1,
 };
 const E = G.enemies, things = G.things = [], camps = [], gear = () => setGear({ ...G.S.arma, roupa: G.S.equip.roupa });
@@ -307,10 +309,10 @@ function stepHero(h, dt) {
   h.walk = len > .1 && h.roll <= 0 ? (h.walk || .01) + foi / 2.7 : 0; const ps = Math.floor(h.walk * 2); if (h.walk && ps !== h.pst) { h.pst = ps; if (agua) { burst(h.x, .05, h.z, 5, 0x9ab8b4, 1.4, 2.4, .05); if (h === L) sfx('agua'); } else dust(h.x, h.y, h.z, L.run > 1.2 ? 3 : 1, 1); }
 }
 function drawHero(h, dt) {
-  h.y = lerp(h.y, heightAt(h.x, h.z), 1 - Math.exp(-22 * dt)); h.k += dt; let [dir, flip] = facing(h), lift = 0; const { a } = h;
-  if (h.giro > 0) { const q = Math.floor(h.giro * 22) % 8; dir = q < 5 ? q : 8 - q; flip = q > 4; }
-  if (h.hp <= 0) a.play('dead', 0, dir, flip); else if (h.roll > 0) { const k = 1 - h.roll / .38; a.play('roll', k, dir, flip); lift = Math.sin(k * 3.14) * .25; } else if (h.hurt > 0) a.play('hurt', 0, dir, flip); else if (h.atk > 0) a.play(h.anim, 1 - h.atk / h.atkMax, dir, flip); else if (h.walk) a.play('run', h.walk % 1, dir, flip); else a.play('idle', h.k * .3 % 1, dir, flip);
-  a.place(h.x, h.y, h.z, lift); const pisca = h.inv > 0 && h.hurt <= 0 && h.roll <= 0 && h.hp > 0 && Math.floor(G.time * 14) % 2; a.tint(h.hurt > 0 ? 0xc02818 : 0xffffff, h.hurt > 0 ? .4 : pisca ? .08 : 0);
+  h.y = lerp(h.y, heightAt(h.x, h.z), 1 - Math.exp(-22 * dt)); h.k += dt; let dir = facing(h), lift = 0; const { a } = h;
+  if (h.giro > 0) dir = a.ang + dt * 21;
+  if (h.hp <= 0) a.play('dead', 0, dir); else if (h.roll > 0) { const k = 1 - h.roll / .38; a.play('roll', k, dir); lift = Math.sin(k * 3.14) * .25; } else if (h.hurt > 0) a.play('hurt', 0, dir); else if (h.atk > 0) a.play(h.anim, 1 - h.atk / h.atkMax, dir, h.giro > 0); else if (h.walk) a.play('run', h.walk % 1, dir); else a.play('idle', h.k * .3 % 1, dir);
+  a.place(h.x, h.y, h.z, lift); const pisca = h.inv > 0 && h.hurt <= 0 && h.roll <= 0 && h.hp > 0 && Math.floor(G.time * 14) % 2; a.tint(h.hurt > 0 ? 0xc02818 : 0xffffff, h.hurt > 0 ? .4 : pisca ? .04 : 0);
 }
 
 /* ---------- Inimigos ---------- */
@@ -346,9 +348,9 @@ function stepBoss(e, h, ux, uz, D, dt) {
   if (D > 2.9) { move(e, ux * d.vel * dt * (raiva ? 1.3 : 1), uz * d.vel * dt * (raiva ? 1.3 : 1), 1); e.v = 1; } else if (D < 1.8) hitHero(h, at * .6, e); const o = dist(e, p); if (o > p.r - 1.6) { e.x = p.x + (e.x - p.x) / o * (p.r - 1.6); e.z = p.z + (e.z - p.z) / o * (p.r - 1.6); }
 }
 function drawEnemy(e, dt) {
-  e.y = lerp(e.y, heightAt(e.x, e.z), 1 - Math.exp(-20 * dt)); const [dir, flip] = facing(e), { a, def: d } = e, k = clamp(1 - e.stT / e.stD); if (e.gelo <= 0) e.k += dt * (e.v > .1 ? clamp(d.vel * e.v / (e.chefe ? 3.4 : 2.2), .3, 2.4) : .3);
-  if (e.st === 'mira') a.play('atk', k * .4, dir, flip); else if (e.st === 'bote' || e.st === 'solta') a.play('atk', .4 + k * .59, dir, flip); else if (e.st === 'golpe' || e.st === 'leque') a.play('atk', k < .75 ? k * .5 : .4 + (k - .75) * 2.3, dir, flip); else if (e.hurt > 0 && !e.chefe) a.play('hurt', 0, dir, flip); else a.play(e.v > .1 ? 'run' : 'idle', e.k % 1, dir, flip);
-  a.place(e.x + (e.st === 'mira' ? Math.sin(e.t * 60) * .03 : 0), e.y, e.z, e.lift + (e.lift ? Math.sin(e.t * 2.4) * .12 : 0)); if (e.gelo > 0) a.tint(0x3a9ae0, .4); else if (e.hurt > 0) a.tint(0xffe8d0, e.chefe ? .1 : .26); else if (e.tonto > 0) a.tint(0xffc060, .22); else if (e.st === 'mira') a.tint(0xd82414, .3 * k + .06); else a.tint(0, 0);
+  e.y = lerp(e.y, heightAt(e.x, e.z), 1 - Math.exp(-20 * dt)); const dir = facing(e), { a, def: d } = e, k = clamp(1 - e.stT / e.stD); if (e.gelo <= 0) e.k += dt * (e.v > .1 ? clamp(d.vel * e.v / (e.chefe ? 3.4 : 2.2), .3, 2.4) : .3);
+  if (e.st === 'mira') a.play('atk', k * .4, dir); else if (e.st === 'bote' || e.st === 'solta') a.play('atk', .4 + k * .59, dir); else if (e.st === 'golpe' || e.st === 'leque') a.play('atk', k < .75 ? k * .5 : .4 + (k - .75) * 2.3, dir); else if (e.hurt > 0 && !e.chefe) a.play('hurt', 0, dir); else a.play(e.v > .1 ? 'run' : 'idle', e.k % 1, dir);
+  a.place(e.x + (e.st === 'mira' ? Math.sin(e.t * 60) * .03 : 0), e.y, e.z, e.lift + (e.lift ? Math.sin(e.t * 2.4) * .12 : 0)); if (e.gelo > 0) a.tint(0x3a9ae0, .4); else if (e.hurt > 0) a.tint(0xffe8d0, e.chefe ? .035 : .16); else if (e.tonto > 0) a.tint(0xffc060, .22); else if (e.st === 'mira') a.tint(0xd82414, .3 * k + .06); else a.tint(0, 0);
 }
 let nightT = 5;
 function populate(dt) {
@@ -382,7 +384,7 @@ function tickThings(dt) {
     if (t.cd > 0) t.cd -= dt; const d = dist(t, L); if (t.g) { const on = d < 48 && (t.kind === 'bau' || (t.kind === 'medalha' ? S.q.tina === 1 && !S.gal.includes(t.id) : t.cd <= 0)); t.g.visible = on; if (on && t.kind === 'medalha') t.g.children[0].rotation.z = G.time * 1.5; if (on && t.g.lid) t.g.lid.rotation.x = lerp(t.g.lid.rotation.x, S.baus.includes(t.id) ? -1.9 : 0, .12); }
     if (d < t.r && d < best && usable(t)) { best = d; G.near = t; }
   }
-  const T = G.mode === 'titulo'; for (const n of G.npcs) if (n.a) { let { x, z, y } = n; if (T && n.recruta) { [x, z] = TIT[n.id]; y = heightAt(x, z); n.fx = Math.sin(G.yaw); n.fz = Math.cos(G.yaw); } const d = Math.hypot(x - L.x, z - L.z); n.a.show(d < 55); if (d > 55) continue; if (d < 5 && !T) { n.fx = (L.x - x) / d; n.fz = (L.z - z) / d; } const [r, f] = facing(n); n.a.play('idle', (G.time * .26 + n.x) % 1 + (n.x < 0 && (G.time * .26 + n.x) % 1 < 0 ? 1 : 0), r, f); n.a.place(x, y, z); }
+  const T = G.mode === 'titulo'; for (const n of G.npcs) if (n.a) { let { x, z, y } = n; if (T && n.recruta) { [x, z] = TIT[n.id]; y = heightAt(x, z); n.fx = Math.sin(G.yaw); n.fz = Math.cos(G.yaw); } const d = Math.hypot(x - L.x, z - L.z); n.a.show(d < 55); if (d > 55) continue; if (d < 5 && !T) { n.fx = (L.x - x) / d; n.fz = (L.z - z) / d; } const r = facing(n); n.a.play('idle', (G.time * .26 + n.x) % 1 + (n.x < 0 && (G.time * .26 + n.x) % 1 < 0 ? 1 : 0), r); n.a.place(x, y, z); }
 }
 const TIT = { nilo: [.75, 5.4], luma: [-.75, 5.7], kaira: [-2.2, 5.1], dorn: [2.35, 4.9] };
 function explorar(dt) {
@@ -411,7 +413,7 @@ function frame(now) {
   if (!paused) { tickParts(dt); for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; const k = Math.min(1, f.t / f.dur); if (dt || f.t === 0) f.tick(k); if (k >= 1) { scene.remove(f.mesh); f.mesh.traverse(m => m.material && m.material !== MT.veio && m.material.dispose()); fx.splice(i, 1); } } }
 
   const L = G.lead, title = G.mode === 'titulo', pit = title ? .2 : G.pit; if (title) { G.yaw = .1 + Math.sin(G.time * .14) * .22; for (const h of G.heroes) { [h.x, h.z] = TIT[h.id]; h.fx = Math.sin(G.yaw); h.fz = Math.cos(G.yaw); } }
-  G.stretch = 1 / Math.cos(clamp(pit + .02, 0, .9)); uSunA.value = Math.atan2(G.world.sdir.x, G.world.sdir.z) - G.yaw;
+  G.dt = real;
   for (const h of G.heroes) drawHero(h, real); for (const e of E) drawEnemy(e, real); G.fauna.draw(real); tickThings(paused ? 0 : dt);
 
   // câmera

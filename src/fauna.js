@@ -26,7 +26,7 @@ export function createFauna(G, api) {
       if (v && e.st !== 'voo') { const ox = e.x, oz = e.z; move(e, e.wx * d.v * v * dt, e.wz * d.v * v * dt, .3); if (Math.hypot(e.x - ox, e.z - oz) < d.v * v * dt * .3) e.t = -1; e.fx = e.wx; e.fz = e.wz; } if (e.st === 'voo') { e.fx = e.wx; e.fz = e.wz; } e.v = v;
     }
   }
-  function draw(dt) { for (const e of F) { e.y = lerp(e.y, heightAt(e.x, e.z), 1 - Math.exp(-14 * dt)); const [dir, flip] = api.facing(e); if (e.st === 'voo') e.a.play('fly', e.k * 2.6 % 1, dir, flip); else if (e.v > 0) e.a.play('run', e.k * (e.v < .5 ? 1.1 : 2.1) % 1, dir, flip); else e.a.play('idle', e.k * .22 % 1, dir, flip); e.a.place(e.x, Math.max(e.y, -.1), e.z, e.lift); e.a.tint(0xffffff, e.hurt > 0 ? .6 : 0); } }
+  function draw(dt) { for (const e of F) { e.y = lerp(e.y, heightAt(e.x, e.z), 1 - Math.exp(-14 * dt)); const dir = api.facing(e); if (e.st === 'voo') e.a.play('fly', e.k * 2.6 % 1, dir); else if (e.v > 0) e.a.play('run', e.k * (e.v < .5 ? 1.1 : 2.1) % 1, dir); else e.a.play('idle', e.k * .22 % 1, dir); e.a.place(e.x, Math.max(e.y, -.1), e.z, e.lift); e.a.tint(0xffffff, e.hurt > 0 ? .6 : 0); } }
   function hit(e, dmg) { e.hp -= dmg; e.hurt = .2; if (e.hp > 0) return; const d = e.def; if (d.carne) api.gain('carne', d.carne); if (d.pele) api.gain('pele', d.pele); G.addXp(3); drop(e); }
   return { list: F, step, draw, hit, clear() { while (F.length) drop(F[0]); } };
 }
