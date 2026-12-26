@@ -1,8 +1,7 @@
 // Peças anatômicas e de vestuário, combinadas para criar cada personagem.
 import * as T from 'three';
-import { loft, tubo, bloco, recorte, deformar } from '../grafico/geometria.js';
+import { loft, tubo, recorte, deformar } from '../grafico/geometria.js';
 import { CAMINHOS } from '../grafico/texturas.js';
-import { RAD, semente } from '../nucleo/util.js';
 import { dobra, tronco } from './esqueleto.js';
 
 export const M = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), Array.isArray(s) ? new T.Vector3(...s) : new T.Vector3(s, s, s));
@@ -23,63 +22,6 @@ export function emblemaGeo(nome, tam, prof) {
   });
   // a coroa é formada por duas peças separadas; o lobo tem furos
   return nome === 'coroa' ? subs.map((s) => recorte(s, prof)) : [recorte(subs[0], prof, { furos: subs.slice(1) })];
-}
-
-export function cabeca(C, { pele, cabelo = 0x17131f, olhos = 0x3f8fd0, esc = 1.18, sobrancelha = 8, idade = 0, barbear = 0 } = {}) {
-  const m = new T.Matrix4().makeTranslation(0, 1.585, 0).multiply(new T.Matrix4().makeScale(esc, esc, esc)).multiply(new T.Matrix4().makeTranslation(0, -1.585, 0));
-  const o = { m }, ck = 'cabeca', rosto = (v, c, n) => { // bochechas e sombras do rosto pintadas nos vértices
-    const y = (v.y - 1.585) / esc; if (n.y < -0.35) c.multiplyScalar(0.72);
-    if (y > 0.07 && y < 0.115 && Math.abs(v.x) > 0.045) c.lerp(new T.Color(0xb8574a), 0.16);
-    if (y > 0.115 && y < 0.15 && v.z > 0.07) c.multiplyScalar(0.84);
-    if (barbear && y < 0.075 && v.z > -0.02) c.lerp(new T.Color(0x4a3d4a), barbear * (1 - Math.abs(v.x) * 2.2));
-  };
-  C.add('pele', loft([A(1.5, 0.066, 0.06, 0.066, -0.012), A(1.56, 0.06, 0.054, 0.062, -0.01), A(1.65, 0.06, 0.05, 0.062, 0)], { lados: 10 }), (v) => v.y > 1.57 ? [['cabeca', 1]] : [['pescoco', 1]], pele);
-  const face = (a) => 1 + 0.02 * Math.cos(a * 2), maca = (a) => 1 + 0.045 * Math.exp(-(((Math.abs(a) - 0.72) / 0.3) ** 2)) - 0.03 * Math.exp(-(((Math.abs(a) - 0.3) / 0.16) ** 2));
-  C.add('pele', loft([
-    A(1.581, 0.034, 0.078, 0.02, 0.012), A(1.592, 0.054, 0.09, 0.045, 0.01, { f: face }), A(1.622, 0.077, 0.094, 0.07, 0.006, { f: face }), A(1.65, 0.085, 0.092, 0.088, 0.004, { f: maca }),
-    A(1.682, 0.092, 0.095, 0.1, 0, { f: maca }), A(1.713, 0.092, 0.088, 0.107), A(1.733, 0.092, 0.1, 0.112), A(1.765, 0.091, 0.1, 0.115), A(1.805, 0.083, 0.088, 0.108), A(1.84, 0.058, 0.06, 0.08), A(1.856, 0.02, 0.02, 0.03)], { lados: 22 }), ck, pele, { ...o, pintar: rosto });
-  // nariz
-  C.add('pele', loft([A(1.666, 0.013, 0.01, 0.02, 0.094), A(1.673, 0.015, 0.021, 0.02, 0.094), A(1.7, 0.009, 0.013, 0.02, 0.09), A(1.732, 0.008, 0.007, 0.02, 0.092)], { lados: 6, fase: Math.PI }), ck, pele, o);
-  // boca
-  C.add('pele', bloco(0.044, 0.006, 0.014, 0.002), ck, 0x6d2f2b, { m: m.clone().multiply(M(0, 1.637, 0.0985)) });
-  C.add('pele', bloco(0.03, 0.007, 0.014, 0.002), ck, new T.Color(pele).lerp(new T.Color(0xa8483f), 0.35), { m: m.clone().multiply(M(0, 1.629, 0.0975)) });
-  C.lados((l) => {
-    const mm = (...a) => ({ m: m.clone().multiply(M(...a)) });
-    C.add('pele', new T.SphereGeometry(0.0165, 8, 6), ck, 0xf3efe6, mm(l * 0.037, 1.711, 0.079, 0, l * 0.32, 0, [1.15, 0.72, 0.6]));
-    C.add('pele', new T.SphereGeometry(0.0088, 7, 5), ck, olhos, mm(l * 0.0355, 1.711, 0.0875, 0, l * 0.3, 0, [1, 1.15, 0.42]));
-    C.add('pele', new T.SphereGeometry(0.0048, 6, 4), ck, 0x08060c, mm(l * 0.035, 1.711, 0.0906, 0, l * 0.3, 0, [1, 1.2, 0.5]));
-    C.add('pele', bloco(0.044, 0.007, 0.012, 0.002), ck, 0x20101a, mm(l * 0.038, 1.7225, 0.0875, 0, l * 0.36, l * 0.1)); // pálpebra
-    C.add('cabelo', loft([A(-0.026, 0.0075, 0.008), A(-0.004, 0.0082, 0.009), A(0.026, 0.003, 0.004)], { lados: 5 }).rotateZ(-l * Math.PI / 2), ck, cabelo, mm(l * 0.04, 1.739, 0.0915, 0, l * 0.34, l * sobrancelha * RAD));
-    C.add('pele', loft([A(-0.026, 0.006, 0.011), A(0, 0.009, 0.017), A(0.024, 0.008, 0.019), A(0.034, 0.004, 0.009)], { lados: 6 }), ck, pele, mm(l * 0.094, 1.7, -0.002, 0, -l * 0.3, -l * 0.18));
-    if (idade) C.add('pele', bloco(0.004, 0.034, 0.008, 0.001), ck, new T.Color(pele).multiplyScalar(0.6), mm(l * 0.036, 1.655, 0.086, 0, 0, l * 0.35));
-  });
-  return m;
-}
-
-/** Cabelo curto e desalinhado: mechas largas que saem do redemoinho, com franja caída para um lado. */
-export function cabeloRepicado(C, m, cor, claro) {
-  const al = semente(21), cn = (k) => new T.Color(cor).lerp(new T.Color(claro), k);
-  C.add('cabelo', loft([A(1.64, 0.084, 0.006, 0.1, -0.016), A(1.68, 0.099, 0.014, 0.118, -0.01), A(1.735, 0.103, 0.04, 0.128, -0.006), A(1.772, 0.104, 0.104, 0.128, -0.002), A(1.815, 0.098, 0.103, 0.12), A(1.852, 0.075, 0.08, 0.094), A(1.876, 0.024, 0.026, 0.034)], { lados: 16 }), 'cabeca', cor, { m });
-  // nasce no crânio em (ângulo, altura 0..1), sai rente à cabeça na direção do penteado e solta a ponta
-  const mecha = (a, h, sai, desce, vira, comp, larg, tom) => {
-    const e = h * 1.45, r = Math.cos(e), n = new T.Vector3(Math.sin(a) * r * 0.1, Math.sin(e) * 0.095, Math.cos(a) * r * 0.118), base = n.clone().add(new T.Vector3(0, 1.772, -0.002)); n.normalize();
-    const t = new T.Vector3(Math.sin(a + vira), 0, Math.cos(a + vira)); t.addScaledVector(n, -t.dot(n)).normalize(); const b = new T.Vector3(0, -1, 0);
-    const q = (k) => base.clone().addScaledVector(n, -0.006 + sai * comp * Math.sin(k * 1.7)).addScaledVector(t, comp * k * (1 - desce * 0.5)).addScaledVector(b, desce * comp * k * k).toArray();
-    C.add('cabelo', tubo([q(-0.18), q(0.2), q(0.6), q(1)], [larg * 0.7, larg, larg * 0.72, 0.002], 6, 0.5), 'cabeca', cn(tom), { m });
-  };
-  const v = (k) => (al() - 0.5) * k;
-  for (let i = 0; i < 9; i++) { const a = -1.75 + i * 0.44; mecha(a, 0.32 + v(0.08), 0.42, 0.45, 0.75 + v(0.3), 0.07 + al() * 0.018, 0.033, al() * 0.4); } // borda da frente e dos lados
-  for (let i = 0; i < 6; i++) mecha(-0.95 + i * 0.3, 0.34 - i * 0.012, 0.36, 0.72, 1.15 - i * 0.05, 0.068 + (i % 2) * 0.014, 0.027, 0.15 + al() * 0.5); // franja
-  for (let i = 0; i < 11; i++) { const a = 1.35 + i * 0.36; mecha(a, -0.02 + v(0.12), 0.3, 0.85, v(0.6), 0.085 + al() * 0.02, 0.034, al() * 0.3); } // nuca
-  for (let i = 0; i < 9; i++) { const a = 1.5 + i * 0.4; mecha(a, -0.42 + v(0.1), 0.2, 0.95, v(0.5), 0.07 + al() * 0.015, 0.03, al() * 0.25); }
-  for (let i = 0; i < 10; i++) { const a = i * 0.63 + v(0.3); mecha(a, 0.56 + v(0.1), 0.52, 0.3, 0.7 + v(0.5), 0.1 + al() * 0.03, 0.035, al() * 0.5); } // volume
-  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.4; mecha(a, 0.84 + v(0.08), 0.62, 0.3, 0.9 + v(0.5), 0.092 + al() * 0.03, 0.034, 0.1 + al() * 0.5); }
-  C.lados((l) => C.add('cabelo', tubo([[l * 0.094, 1.735, 0.03], [l * 0.098, 1.69, 0.034], [l * 0.09, 1.65, 0.04]], [0.014, 0.012, 0.002], 5, 0.6), 'cabeca', cor, { m }));
-}
-
-export function barba(C, m, cor, compr = 0.09) {
-  C.add('cabelo', loft([A(1.605 - compr, 0.012, 0.018, 0.012, 0.075), A(1.6 - compr * 0.45, 0.042, 0.035, 0.03, 0.062), A(1.592, 0.068, 0.05, 0.05, 0.053), A(1.622, 0.083, 0.05, 0.05, 0.05), A(1.655, 0.092, 0.03, 0.05, 0.028), A(1.7, 0.094, 0.008, 0.03, 0.012)], { lados: 10 }), 'cabeca', cor, { m });
-  C.lados((l) => C.add('cabelo', tubo([[0.003 * l, 1.655, 0.1], [0.026 * l, 1.65, 0.102], [0.055 * l, 1.628, 0.088]], [0.01, 0.011, 0.002], 5), 'cabeca', cor, { m }));
 }
 
 export function braco(C, cor, { grosso = 1, mao = null, ate = 0.9, topo = 9 } = {}) {

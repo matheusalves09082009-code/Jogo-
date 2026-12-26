@@ -1,5 +1,6 @@
 // Lobo sombrio: esqueleto de quadrúpede próprio, patas por cinemática inversa e poses de caça.
 import * as T from 'three';
+import { CAMADA } from '../grafico/tinta.js';
 import { Corpo } from '../personagens/esqueleto.js';
 import { A, M } from '../personagens/partes.js';
 import { bloco, loft, tubo } from '../grafico/geometria.js';
@@ -69,7 +70,8 @@ export class Lobo {
   constructor(mat, escala = 1.12) {
     this.grupo = new T.Group(); this.corpo = new T.Group(); this.corpo.scale.setScalar(escala); this.grupo.add(this.corpo); this.ossos = {}; this.escala = escala;
     const lista = OSSOS.map(([n, pai, x, y, z]) => { const o = new T.Bone(), q = pai ? POS[pai] : [0, 0, 0]; o.name = n; o.position.set(x - q[0], y - q[1], z - q[2]); this.ossos[n] = o; (pai ? this.ossos[pai] : this.corpo).add(o); return o; }); this.corpo.updateMatrixWorld(true);
-    const m = new T.SkinnedMesh(geometriaLobo(), mat); m.castShadow = m.receiveShadow = true; m.boundingSphere = new T.Sphere(new T.Vector3(0, 0.7, 0), 1.6); this.corpo.add(m); m.bind(new T.Skeleton(lista)); this.malhas = [m];
+    lista.forEach((o) => { if (o.name === 'cabeca') o.scale.setScalar(1.34); else if (/^(pata|pe|mao)/.test(o.name)) o.scale.setScalar(1.35); }); // focinho e patas de cartum
+    const m = new T.SkinnedMesh(geometriaLobo(), mat); m.castShadow = true; m.layers.enable(CAMADA.move); m.boundingSphere = new T.Sphere(new T.Vector3(0, 0.7, 0), 1.6); this.corpo.add(m); m.bind(new T.Skeleton(lista)); this.malhas = [m];
     this.t = Math.random() * 9; this.fase = 0; this.pose = null; this.tp = 0; this.p = { ...ZERO }; this.incl = 0; this.olhar = 0; this.rabo = [0, 0];
   }
   golpear(n) { this.pose = POSES[n]; this.tp = 0; }

@@ -9,11 +9,11 @@ function gerar(n, fn, forca, metros) {
     const r = fn(x / n, y / n), i = y * n + x;
     alt[i] = r[0]; cor[i * 4] = r[1] * 255; cor[i * 4 + 1] = r[2] * 255; cor[i * 4 + 2] = r[3] * 255; cor[i * 4 + 3] = 255;
   }
-  const nor = new Uint8ClampedArray(n * n * 4);
+  // o relevo é pintado na própria cor, com luz vinda do alto à esquerda: dispensa mapa normal
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const a = (dx, dy) => alt[((y + dy + n) % n) * n + ((x + dx + n) % n)];
-    const dx = (a(-1, 0) - a(1, 0)) * forca, dy = (a(0, -1) - a(0, 1)) * forca, l = Math.hypot(dx, dy, 1), i = (y * n + x) * 4;
-    nor[i] = (dx / l) * 127 + 128; nor[i + 1] = (dy / l) * 127 + 128; nor[i + 2] = (1 / l) * 127 + 128; nor[i + 3] = 255;
+    const dx = (a(-1, 0) - a(1, 0)) * forca, dy = (a(0, -1) - a(0, 1)) * forca, l = Math.hypot(dx, dy, 1), i = (y * n + x) * 4, k = 1 + limitar((dy * 0.62 - dx * 0.5) / l, -0.42, 0.5) * 0.85;
+    cor[i] *= k; cor[i + 1] *= k; cor[i + 2] *= k;
   }
   const tex = (d, srgb) => {
     const t = new T.DataTexture(d, n, n);
@@ -22,7 +22,7 @@ function gerar(n, fn, forca, metros) {
     t.repeat.set(1 / metros, 1 / metros); t.needsUpdate = true;
     return t;
   };
-  return { cor: tex(cor, true), normal: tex(nor, false) };
+  return { cor: tex(cor, true) };
 }
 
 const cinza = (h, t, frio = 0) => [h, t * (1 - frio * 0.05), t, limitar(t * (1 + frio * 0.09))];

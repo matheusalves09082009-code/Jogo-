@@ -1,7 +1,8 @@
-// Céu de fim de tarde, reflexos do ambiente, montanhas e mar de nuvens em volta da fortaleza.
+// Céu de fim de tarde, montanhas e mar de nuvens em volta da fortaleza.
 import * as T from 'three';
 import { fbm, TAU, suavizar, limitar, semente } from '../nucleo/util.js';
 import { pedra } from './geometria.js';
+import { tinta } from './tinta.js';
 
 export const DIR_SOL = new T.Vector3(-0.62, 0.62, 0.56).normalize();
 export const COR_NEVOA = 0x9088c6;
@@ -36,11 +37,6 @@ export function criarCeu(render, cena, n) {
   const domo = new T.Mesh(new T.SphereGeometry(900, 40, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: alvo.texture } }, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: 'uniform sampler2D t; varying vec3 p; void main(){ vec3 d=normalize(p); vec2 u=vec2(atan(d.z,d.x)/6.2831853+0.5, asin(clamp(d.y,-1.0,1.0))/3.14159265+0.5); gl_FragColor=vec4(textureLod(t,u,0.0).rgb,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }' }));
   domo.renderOrder = -10; domo.name = 'ceu'; cena.add(domo);
-  // reflexos nas armaduras: céu + chão escuro + clarão do sol
-  const amb = new T.Scene(), d2 = domo.clone(); d2.scale.setScalar(0.05); amb.add(d2);
-  const chao = new T.Mesh(new T.CircleGeometry(40, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x4d3c4e })); chao.position.y = -4; amb.add(chao);
-  const sol = new T.Mesh(new T.SphereGeometry(4), new T.MeshBasicMaterial({ color: new T.Color(14, 8.5, 5) })); sol.position.copy(DIR_SOL).multiplyScalar(22); amb.add(sol);
-  const pm = new T.PMREMGenerator(render); cena.environment = pm.fromScene(amb, 0.03, 0.1, 100).texture; pm.dispose();
   return domo;
 }
 
@@ -69,7 +65,7 @@ export function criarMontanhas(mat) {
 
 export function criarNuvens() {
   const al = semente(77), g = pedra(1, al, 0.42, 1); g.computeVertexNormals();
-  const m = new T.InstancedMesh(g, new T.MeshLambertMaterial({ color: 0xd9ccf2, emissive: 0x4b3f78, emissiveIntensity: 0.55 }), 120), o = new T.Object3D();
+  const m = new T.InstancedMesh(g, tinta({ color: 0xd9ccf2, vertexColors: false, brilho: 0x3a3160 }), 120), o = new T.Object3D();
   for (let i = 0; i < 120; i++) { const a = al() * TAU, r = 84 + al() ** 0.7 * 200, s = 13 + al() * 26; o.position.set(Math.cos(a) * r, -30 + al() * 7, Math.sin(a) * r); o.scale.set(s * 1.3, s * 0.62, s); o.rotation.y = al() * 6; o.updateMatrix(); m.setMatrixAt(i, o.matrix); }
   m.frustumCulled = false; m.name = 'nuvens'; return m;
 }

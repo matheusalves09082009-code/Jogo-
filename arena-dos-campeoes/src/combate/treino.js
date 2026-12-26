@@ -13,7 +13,7 @@ const clonar = (mats, nomes) => Object.fromEntries(nomes.map((n) => [n, mats[n].
 class Alvo {
   constructor(mundo, p, raio, altura, max) { this.pos = p.clone(); this.raio = raio; this.altura = altura; this.max = this.vida = max; this.vivo = true; this.pausa = 0; this.luz = 0; this.colisor = mundo.circulo(new T.Matrix4(), p.x, p.z, raio, 2, false); this.grupo = new T.Group(); this.grupo.position.copy(p); this.visto = 0; }
   centro(v) { return v.set(this.pos.x, this.pos.y + this.altura * 0.62, this.pos.z); }
-  piscar(dt) { this.luz = Math.max(0, this.luz - dt * 7); for (const k in this.mats) this.mats[k].emissive?.setRGB(this.luz * 0.3, this.luz * 0.24, this.luz * 0.17); }
+  piscar(dt) { this.luz = Math.max(0, this.luz - dt * 7); for (const k in this.mats) if (this.mats[k].userData.u) this.mats[k].userData.u.uLuz.value = this.luz * 0.4; }
 }
 
 /** Boneco de palha: mola no mourão. Balança com o golpe, tomba quando a vida acaba e volta sozinho. */

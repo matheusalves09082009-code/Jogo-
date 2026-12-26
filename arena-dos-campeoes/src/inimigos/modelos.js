@@ -18,7 +18,7 @@ const pernasW = (peso, y0) => (v) => { const t = limitar((y0 - v.y) / 0.35) * pe
 /* ---------- goblin ---------- */
 function goblin() {
   const C = new Corpo(), pele = 0x7f9a3c, esc = 0x4d6426, couro = 0x5b3a22, N = nu(C), al = semente(5);
-  const p = proporcao({ perna: 0.62, tronco: 0.74, ombro: 0.86, braco: 0.98, cabeca: 1.3, mao: 1.3, pe: 1.25, gPerna: 0.86, gBraco: 0.84, largo: 0.84, fundo: 0.98, pesco: 0.045 });
+  const p = proporcao({ perna: 0.58, tronco: 0.72, ombro: 0.88, braco: 0.96, cabeca: 1.46, mao: 1.5, pe: 1.35, gPerna: 0.86, gBraco: 0.84, largo: 0.84, fundo: 0.98, pesco: 0.045 });
   troncoPano(N, pele, { barriga: 0.035, larg: 0.95 }); braco(N, pele, { mao: pele, grosso: 0.95 }); pernas(N, pele, { grosso: 0.95 });
   // colete de couro remendado, cinto e tanga
   C.add('couro', loft([A(1.0, 0.176, 0.16, 0.136), A(1.12, 0.178, 0.168, 0.13), A(1.25, 0.196, 0.166, 0.134), A(1.38, 0.212, 0.15, 0.14), A(1.47, 0.18, 0.112, 0.124), A(1.5, 0.13, 0.095, 0.108)], { lados: 16, arco: [0.24, 6.04], esp: 0.012 }), tronco, couro, { pintar: (v, c) => c.multiplyScalar(0.65 + (v.y - 1) * 0.8) });
@@ -57,7 +57,7 @@ function goblin() {
 
 /* ---------- esqueleto arqueiro ---------- */
 function esqueleto() {
-  const C = new Corpo(), o1 = 0xd8cba8, o2 = 0xa8987a, al = semente(11), p = proporcao({ ombro: 0.95, perna: 1.02, tronco: 0.98 });
+  const C = new Corpo(), o1 = 0xd8cba8, o2 = 0xa8987a, al = semente(11), p = proporcao({ perna: 0.84, tronco: 0.94, ombro: 1.08, cabeca: 1.45, mao: 1.45, pe: 1.4, gPerna: 1.3, gBraco: 1.3, largo: 1.12, fundo: 1.1 });
   const osso = (o, a, b, r, c = o1) => { const d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); C.add('osso', loft([A(-0.012, r * 0.9), A(0.004, r * 1.65, r * 1.4), A(0.035, r * 1.3), A(0.075, r * 0.85), A(L * 0.5, r * 0.75), A(L - 0.075, r * 0.85), A(L - 0.035, r * 1.35), A(L - 0.004, r * 1.7, r * 1.4), A(L + 0.012, r * 0.9)], { lados: 7 }), o, c, { m: new T.Matrix4().compose(new T.Vector3(...a), q, new T.Vector3(1, 1, 1)), pintar: (v, k) => k.multiplyScalar(0.86 + al() * 0.16) }); };
   // coluna, bacia e costelas
   for (let i = 0; i < 9; i++) { const y = 1.0 + i * 0.062; C.add('osso', loft([A(-0.02, 0.02), A(-0.008, 0.032, 0.026, 0.034), A(0.014, 0.032, 0.026, 0.034), A(0.024, 0.02)], { lados: 7 }), tronco, i % 2 ? o1 : o2, { m: M(0, y, -0.055 + Math.sin(i * 0.5) * 0.018) }); C.add('osso', loft([A(0, 0.012), A(0.045, 0.003)], { lados: 4 }), tronco, o2, { m: M(0, y, -0.08, -2.0) }); }
@@ -92,7 +92,7 @@ function esqueleto() {
 
 /* ---------- orc ---------- */
 function orc() {
-  const C = new Corpo(), pele = 0x8b8f5a, esc = 0x55603a, tinta = 0xb02c22, N = nu(C), p = proporcao({ perna: 0.92, tronco: 1.1, ombro: 1.42, braco: 1.24, cabeca: 1.18, mao: 1.62, pe: 1.42, gPerna: 1.5, gBraco: 1.85, largo: 1.42, fundo: 1.5, pesco: 0.085 });
+  const C = new Corpo(), pele = 0x8b8f5a, esc = 0x55603a, tinta = 0xb02c22, N = nu(C), p = proporcao({ perna: 0.74, tronco: 1.08, ombro: 1.46, braco: 1.18, cabeca: 1.5, mao: 1.62, pe: 1.42, gPerna: 1.5, gBraco: 1.85, largo: 1.42, fundo: 1.5, pesco: 0.085 });
   const g = (a, c, l) => Math.exp(-(((a - c) / l) ** 2)), peit = (a) => { const b = Math.atan2(Math.sin(a), Math.cos(a)); return 1 + 0.07 * (g(Math.abs(b), 0.5, 0.4) - g(b, 0, 0.13)); };
   C.add('pele', loft([A(0.88, 0.14, 0.11, 0.11), A(0.96, 0.17, 0.142, 0.128), A(1.05, 0.172, 0.166, 0.115), A(1.14, 0.17, 0.166, 0.11), A(1.24, 0.186, 0.146, 0.122), A(1.31, 0.206, 0.152, 0.135, 0, { f: peit }), A(1.38, 0.218, 0.148, 0.142, 0, { f: peit }), A(1.45, 0.19, 0.11, 0.135), A(1.5, 0.12, 0.08, 0.11, -0.01), A(1.53, 0.09, 0.07, 0.09, -0.012)], { lados: 22 }), tronco, pele, { pintar: (v, c) => { if (v.z < -0.02) c.lerp(new T.Color(esc), 0.6); if (v.z > 0.08 && v.x > 0.02 && v.x < 0.13 && v.y > 1.2 && Math.abs(((v.y * 22) % 1.6) - 0.8) < 0.3) c.set(tinta); } });
   C.lados((l) => { C.add('pele', new T.SphereGeometry(1, 14, 8), tronco, pele, { m: M(l * 0.09, 1.375, 0.1, 0.25, l * 0.3, l * 0.18, [0.105, 0.07, 0.055]), pintar: (v, c) => { c.multiplyScalar(v.y < 1.34 ? 0.78 : 1.04); if (l > 0 && Math.abs(((v.y + v.x * 0.4) * 26) % 1.5 - 0.7) < 0.28) c.set(tinta); } }); for (let i = 0; i < 2; i++) C.add('pele', new T.SphereGeometry(1, 10, 6), tronco, pele, { m: M(l * 0.055, 1.24 - i * 0.075, 0.125 + i * 0.012, 0.05, l * 0.2, 0, [0.055, 0.04, 0.032]), pintar: (v, c) => c.multiplyScalar(0.92) }); C.add('pele', loft([A(1.44, 0.07, 0.05, 0.07, -0.03, { x: l * 0.14 }), A(1.5, 0.06, 0.045, 0.06, -0.03, { x: l * 0.12 }), A(1.55, 0.03, 0.03, 0.04, -0.03, { x: l * 0.07 })], { lados: 10 }), 'peito', esc); });
@@ -124,7 +124,7 @@ function orc() {
 
 /* ---------- guerreiro corrompido ---------- */
 function corrompido() {
-  const C = new Corpo(), o = { base: 0x25232e, claro: 0x474456, ouro: 0x6b3a34, brasao: null, couro: 0x1c1418 }, luz = 0xb050ff, p = proporcao({ ombro: 1.12, largo: 1.06, fundo: 1.06, perna: 1.05, tronco: 1.05, gBraco: 1.12, gPerna: 1.08, braco: 1.04 });
+  const C = new Corpo(), o = { base: 0x25232e, claro: 0x474456, ouro: 0x6b3a34, brasao: null, couro: 0x1c1418 }, luz = 0xb050ff, p = proporcao({ perna: 0.88, tronco: 1.06, ombro: 1.34, braco: 1.08, cabeca: 1.36, mao: 1.45, pe: 1.35, gPerna: 1.28, gBraco: 1.36, largo: 1.18, fundo: 1.16 });
   troncoPano(C, 0x17131c); braco(C, 0x17131c, { ate: 0.92, grosso: 1.06 }); pernas(C, 0x17131c, { grosso: 1.05 }); couraca(C, o); ombreiras(C, { ...o, grande: 1.16, aba: false, espinhos: 3 }); manoplas(C, { ...o, mao: 0x1c1a24 }); grevas(C, o); cintura(C, { ...o, pano: 0x3a1450, couro: 0x2a1c1c }); elmo(C, { base: 0x35323f, ouro: 0x6b3a34 });
   // rachaduras que brilham por dentro da armadura
   const racha = (ox, pts, r = 0.0065) => C.add('brilho', tubo(pts, pts.map((_, i) => (i === pts.length - 1 ? 0.001 : r * (1 - i * 0.12))), 4, 0.6), ox, luz);
@@ -141,7 +141,7 @@ function corrompido() {
 
 /* ---------- espectro ---------- */
 function espectro() {
-  const C = new Corpo(), manto = 0x3a2f6a, luz = 0x5fe8d8, osso = 0xb8c4c0, al = semente(3), p = proporcao({ braco: 1.22, ombro: 1.05, mao: 1.35, gBraco: 0.95, cabeca: 1.05 });
+  const C = new Corpo(), manto = 0x3a2f6a, luz = 0x5fe8d8, osso = 0xb8c4c0, al = semente(3), p = proporcao({ perna: 0.9, tronco: 0.96, ombro: 1.1, braco: 1.12, mao: 1.75, gBraco: 1.15, cabeca: 1.42, largo: 1.08, fundo: 1.08 });
   const ragg = Array.from({ length: 26 }, (_, i) => (i % 2 ? al() * 0.42 + 0.12 : al() * 0.08));
   const pinta = (v, c) => { const k = limitar((1.0 - v.y) / 0.85); c.multiplyScalar(0.75 + (v.y - 0.3) * 0.35).lerp(new T.Color(0x2f9a98), k * k * 0.8); };
   C.add('pano', deformar(loft([A(1.5, 0.12, 0.09, 0.1), A(1.42, 0.2, 0.135, 0.14), A(1.28, 0.19, 0.145, 0.135), A(1.08, 0.165, 0.13, 0.125), A(0.92, 0.19, 0.155, 0.16), A(0.68, 0.225, 0.19, 0.21, -0.02, { f: (a) => 1 + Math.sin(a * 6) * 0.08 }), A(0.42, 0.24, 0.2, 0.25, -0.06, { f: (a) => 1 + Math.sin(a * 6 + 1) * 0.12 }), A(0.18, 0.2, 0.16, 0.25, -0.12, { f: (a) => 1 + Math.sin(a * 6 + 2) * 0.16 })], { lados: 26, tampas: false }), (v) => { if (v.y < 0.2) v.y += ragg[Math.floor(((Math.atan2(v.x, v.z + 0.12) + Math.PI) / 6.2832) * 26 + 0.5) % 26]; }), (v) => { if (v.y > 1.0) return tronco(v); const t = limitar((1.0 - v.y) / 0.5), k = limitar(0.5 + v.x * 3); return [['quadril', 1 - t], ['coxaE', t * k], ['coxaD', t * (1 - k)]]; }, manto, { pintar: pinta });

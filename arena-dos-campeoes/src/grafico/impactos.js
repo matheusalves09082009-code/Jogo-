@@ -1,5 +1,6 @@
 // Efeitos de combate com memória fixa: nada é criado durante a luta, só reaproveitado.
 import * as T from 'three';
+import { CAMADA, tinta } from './tinta.js';
 import { espadaLonga } from '../personagens/armas.js';
 import { TAU, limitar, suavizar } from '../nucleo/util.js';
 
@@ -66,7 +67,7 @@ export class Impactos {
     this.ondas = marca('float e=1.0-pow(1.0-f,2.4), w=0.05+0.12*(1.0-f); float d=r-e*0.94; float a=smoothstep(w,0.0,abs(d+w*0.5))*(1.0-f); float q=n(vec2(an*7.0+s,r*9.0-f*6.0)); a+=smoothstep(0.0,0.5,e-r)*smoothstep(e-0.45,e,r)*q*0.55*(1.0-f); a*=smoothstep(1.0,0.96,r); gl_FragColor=vec4(mix(cor*vec3(1.0,0.75,0.5),cor,a)*a*0.95,a*0.35);', 5);
     this.rachas = marca('float k=0.0; for(int i=0;i<9;i++){ float b=float(i)*0.698+sin(float(i)*7.3+s)*0.3, d=mod(an-b+3.1416,6.2832)-3.1416; d+=((n(vec2(r*9.0,float(i)*5.0+s))-0.5)*0.5+(n(vec2(r*26.0,float(i)*9.0+s))-0.5)*0.2)*smoothstep(0.02,0.35,r); float L=0.62+0.36*h(vec2(float(i),s)); k=max(k,smoothstep(0.036*(1.0-r/L)+0.004,0.0,abs(d)*r)*step(r,L)); } float v=1.0-smoothstep(0.75,1.0,f); float q=pow(1.0-f,2.2); float z=smoothstep(0.42,0.0,r)*0.45*v; gl_FragColor=vec4(cor*k*q*2.2+cor*smoothstep(0.5,0.0,r)*q*0.3,(k*0.8+z)*v);', 3);
     // pedaços de pedra que saltam
-    this.pedras = new T.InstancedMesh(new T.DodecahedronGeometry(0.13, 0), new T.MeshStandardMaterial({ color: 0xa99bb8, roughness: 0.95, flatShading: true }), 28); this.pedras.frustumCulled = false; this.pedras.castShadow = true; this.pedras.visible = false; cena.add(this.pedras); this.pd = Array.from({ length: 28 }, () => ({ p: new T.Vector3(0, -50, 0), v: new T.Vector3(), r: new T.Vector3(), e: 0, t: 9 })); this.ip = 0;
+    this.pedras = new T.InstancedMesh(new T.DodecahedronGeometry(0.13, 0), tinta({ color: 0xa99bb8, vertexColors: false, plano: true }), 28); this.pedras.frustumCulled = false; this.pedras.layers.enable(CAMADA.move); this.pedras.visible = false; cena.add(this.pedras); this.pd = Array.from({ length: 28 }, () => ({ p: new T.Vector3(0, -50, 0), v: new T.Vector3(), r: new T.Vector3(), e: 0, t: 9 })); this.ip = 0;
     // espada de Aldren
     const mz = (this.mzEspada = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0, side: T.DoubleSide, fog: false })); this.espada = espadaLonga({ metal: mz, pano: mz }, { aco: 0x9a6424, ouro: 0xc85a10, couro: 0xa03c08, gema: 0xffe0a0 }); this.espada.scale.set(7.5, 15, 7.5); this.espada.rotation.order = 'YXZ'; this.espada.visible = false; this.espada.traverse((o) => { o.frustumCulled = false; o.renderOrder = 6; }); cena.add(this.espada); this.te = 9;
     const setor = () => { const m = new T.Mesh(quad, new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { f: { value: 0 }, arco: { value: 1 }, lin: { value: 0 }, cor: { value: new T.Color(0xff3a1a) } }, vertexShader: 'varying vec2 u; void main(){ u=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',

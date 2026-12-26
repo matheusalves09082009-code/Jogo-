@@ -1,12 +1,14 @@
 // Acabamento dos personagens: um só material para aço, tecido, couro, pele e pelo (uma chamada de desenho por corpo).
 // O tipo de superfície, a sombra de contato e as quinas gastas ficam gravados nos vértices quando o modelo é montado.
 import * as T from 'three';
+import { shader } from '../grafico/tinta.js';
+import { ROSTOS } from './rostos.js';
 import { fbm, hash, limitar, ruido, suavizar } from '../nucleo/util.js';
 
-// metalico, aspereza, brilho próprio, camada da textura (0 aço, 1 tecido, 2 couro, 3 pelo, 4 lisa), ângulo que vira quina, desgaste
+// aço pintado, calor da pele, brilho próprio, camada da textura (0 aço, 1 tecido, 2 couro, 3 fios, 4 lisa, 5 rosto pintado), ângulo que vira quina, desgaste
 export const TIPOS = {
-  metal: [0.82, 0.38, 0, 0, 34, 1], pano: [0, 0.92, 0, 1, 52, 0.25], couro: [0, 0.6, 0, 2, 44, 0.45], cabelo: [0.05, 0.52, 0, 3, 40, 0.3], pelo: [0, 0.9, 0, 3, 46, 0.12],
-  pele: [0, 0.58, 0, 4, 66, 0], osso: [0, 0.66, 0, 2, 40, 0.55], brilho: [0, 1, 1, 4, 30, 0],
+  metal: [1, 0, 0, 0, 34, 1], pano: [0, 0.15, 0, 1, 52, 0.35], couro: [0, 0.3, 0, 2, 44, 0.6], cabelo: [0, 0.35, 0, 3, 48, 0.3], pelo: [0, 0.1, 0, 3, 46, 0.12],
+  pele: [0, 1, 0, 4, 66, 0], osso: [0, 0.3, 0, 2, 40, 0.55], brilho: [0, 0, 1, 4, 30, 0], rosto: [0, 1, 0, 5, 70, 0],
 };
 const ESC = 1 / 0.34; // a textura de detalhe se repete a cada 34 cm
 
@@ -54,9 +56,10 @@ export function sombrear(P, N, C, { cel = 0.03, forca = 0.62, chao = null } = {}
 /** Reúne peças de vários tipos em uma geometria com todos os atributos do material. */
 export class Superficie {
   constructor() { this.p = []; this.n = []; this.c = []; this.b = []; this.d = []; this.a = []; }
-  por(tipo, P, cor) { // cor(i, normal) devolve T.Color
+  por(tipo, P, cor, uv = null) { // cor(i, normal) devolve T.Color; uv só para o rosto pintado
     const { N, B, D } = acabar(P, tipo), t = TIPOS[tipo], nr = new T.Vector3(), base = this.p.length / 3;
     for (let i = 0; i < P.length / 3; i++) { const c = cor(i, nr.fromArray(N, i * 3)); this.p.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); this.n.push(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); this.c.push(c.r, c.g, c.b); this.b.push(B[i * 3], B[i * 3 + 1], B[i * 3 + 2]); this.d.push(D[i * 2], D[i * 2 + 1]); this.a.push(t[0] * 255, t[1] * 255, t[2] * 255, t[3] * 40 + Math.round(t[5] * 30)); }
+    if (uv) this.d.splice(base * 2, uv.length, ...uv);
     return base;
   }
   geometria(op) {
@@ -80,35 +83,38 @@ function detalhe() {
   det = new T.DataTexture(d, n, n); det.wrapS = det.wrapT = T.RepeatWrapping; det.magFilter = T.LinearFilter; det.minFilter = T.LinearMipmapLinearFilter; det.generateMipmaps = true; det.anisotropy = 2; det.needsUpdate = true; return det;
 }
 
-const RELEVO = { v: true };
-/** Liga o relevo fino e avisa os materiais já criados. */
-const criados = new Set();
-export function relevoPersonagens(v) { if (RELEVO.v === v) return; RELEVO.v = v; for (const m of criados) m.needsUpdate = true; }
+
+/** Pintura à mão: sombra colorida, faixas de luz no aço, brilho nas mechas e quina clara. Nada de reflexo calculado. */
+const FRAG = `
+  vec4 dt = texture2D(uDet, vDet); float lisa = 1.0 - dot(vMasc, vec4(1.0)), alt = dot(dt, vMasc) + 0.5 * lisa, queima = 0.0;
+  if (uSome > 0.001) { vec4 dq = texture2D(uDet, vW.xy * 2.1 + vW.z); float q = dq.r * 0.45 + dq.b * 0.55 + 0.08, lim = uSome * 1.15; if (q < lim) discard; queima = 1.0 - smoothstep(0.0, 0.09, q - lim); }
+  vec3 N = normalize(vN), v = normalize(cameraPosition - vW); if (!gl_FrontFacing) N = -N;
+  vec3 a = vC; if (vRosto > 0.5) a *= texture2D(uRosto, vDet).rgb; else a *= 1.0 + (alt - 0.5) * dot(vMasc, vec4(0.5, 0.55, 0.7, 1.25));
+  float bd = min(vBorda.x, min(vBorda.y, vBorda.z)), px = fwidth(bd) + 1e-5, quina = (1.0 - smoothstep(0.0, 0.0055 + px * 0.9, bd + (alt - 0.5) * 0.008)) * vGasto * (1.0 - smoothstep(0.006, 0.026, px));
+  float nl = dot(N, uSol), s = nl > -0.25 ? sombra(vW, N) : 1.0, luz = smoothstep(-0.22, 0.72, nl) * mix(0.12, 1.0, s), meio = smoothstep(0.02, 0.35, luz) * (1.0 - smoothstep(0.4, 0.85, luz)), pele = vAcab.y;
+  vec3 l = mix(uChao, uCeu, N.y * 0.5 + 0.5) * 0.86 + uSolCor * luz * 0.66 + tochas(vW, N) * 1.15;
+  vec3 c = a * l + a * vec3(0.5, 0.1, 0.03) * meio * pele;
+  vec3 r = reflect(-v, N); float ry = r.y + (alt - 0.5) * 0.34, faixa = smoothstep(-0.2, 0.2, ry) * 0.34 + smoothstep(0.38, 0.5, ry) * 0.62 - smoothstep(0.7, 0.86, ry) * 0.42;
+  c += a * vAcab.x * (faixa * (uCeu * 0.95 + uSolCor * 0.26 * s) + uSolCor * smoothstep(0.86, 0.97, dot(r, uSol) + (alt - 0.5) * 0.1) * s * 1.5) - a * l * vAcab.x * 0.3;
+  c += a * uSolCor * vMasc.w * smoothstep(0.52, 0.8, dot(N, normalize(uSol + v)) + (alt - 0.5) * 0.7 - 0.12) * 0.55 * s;
+  c = mix(c, c * 1.45 + a * 0.35 + 0.03, quina * 0.85);
+  float cl = 1.0 - max(dot(v, N), 0.0); cl *= cl * cl; c += uContra * cl * (0.35 + 0.65 * clamp(N.y + 0.4, 0.0, 1.0)) * (0.16 + 0.2 * vAcab.x + 0.1 * lisa);
+  c = mix(c, vC * 2.4 * uAceso, vAcab.z); c += uCorLuz * uLuz * (0.35 + 0.65 * cl) + uCorSome * queima * 3.5;
+  gl_FragColor = vec4(nevoa(c), 1.0);`;
+const VPARS = 'attribute vec3 borda; attribute vec2 det; attribute vec4 acab; varying vec3 vBorda; varying vec2 vDet; varying vec3 vAcab; varying vec4 vMasc; varying float vGasto, vRosto;';
+
+/** Junta vértices idênticos em todos os atributos: a placa de vídeo anima cada um uma vez só. */
+export function indexar(g) {
+  const at = Object.entries(g.attributes), n = g.attributes.position.count, mapa = new Map(), I = new Uint32Array(n), guarda = []; const q = (a, k) => a instanceof Float32Array ? Math.round(a[k] * 5000) : a[k];
+  for (let i = 0; i < n; i++) { let c = ''; for (const [, { array: a, itemSize: t }] of at) for (let e = 0; e < t; e++) c += q(a, i * t + e) + ','; let v = mapa.get(c); if (v === undefined) { mapa.set(c, (v = guarda.length)); guarda.push(i); } I[i] = v; }
+  const r = new T.BufferGeometry(); for (const [nome, { array: a, itemSize: t, normalized: z }] of at) { const b = new a.constructor(guarda.length * t); guarda.forEach((o, k) => { for (let e = 0; e < t; e++) b[k * t + e] = a[o * t + e]; }); r.setAttribute(nome, new T.BufferAttribute(b, t, z)); }
+  r.setIndex(new T.BufferAttribute(guarda.length < 65536 ? new Uint16Array(I) : I, 1)); r.userData = g.userData; return r;
+}
 
 /** uLuz: clarão ao apanhar. uSome: 0 inteiro, 1 dissolvido. uCorSome: cor da borda que queima. */
 export function materialPersonagem() {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, envMapIntensity: 1.35 }), u = (m.userData.u = { uDet: { value: detalhe() }, uLuz: { value: 0 }, uCorLuz: { value: new T.Color(0xffe2c0) }, uSome: { value: 0 }, uCorSome: { value: new T.Color(0xff7a2a) }, uAceso: { value: 1 }, uContorno: { value: new T.Color(0xaab4ff) } });
-  m.customProgramCacheKey = () => 'personagem' + RELEVO.v; criados.add(m); m.addEventListener('dispose', () => criados.delete(m));
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 borda; attribute vec2 det; attribute vec4 acab; varying vec3 vBorda; varying vec2 vDet; varying vec3 vAcab; varying vec4 vMasc; varying float vGasto;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBorda = borda; vDet = det; vAcab = acab.xyz / 255.0; float cam = floor(acab.w / 40.0 + 0.001); vGasto = (acab.w - cam * 40.0) / 30.0; vMasc = vec4(cam < 0.5, cam > 0.5 && cam < 1.5, cam > 1.5 && cam < 2.5, cam > 2.5 && cam < 3.5);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uDet; uniform float uLuz, uSome, uAceso; uniform vec3 uCorLuz, uCorSome, uContorno; varying vec3 vBorda; varying vec2 vDet; varying vec3 vAcab; varying vec4 vMasc; varying float vGasto; float gAlt, gAresta, gQueima;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-      vec4 dt = texture2D(uDet, vDet); float lisa = 1.0 - dot(vMasc, vec4(1.0)); gAlt = dot(dt, vMasc) + 0.5 * lisa;
-      gQueima = 0.0; if (uSome > 0.001) { float q = dt.r * 0.45 + dt.b * 0.55 + 0.08; float lim = uSome * 1.15; if (q < lim) discard; gQueima = 1.0 - smoothstep(0.0, 0.09, q - lim); }
-      float bd = min(vBorda.x, min(vBorda.y, vBorda.z)), px = fwidth(bd) + 1e-5; gAresta = (1.0 - smoothstep(0.0, 0.0042 + px * 0.9, bd + (gAlt - 0.5) * 0.007)) * vGasto * (1.0 - smoothstep(0.004, 0.02, px));
-      diffuseColor.rgb *= 1.0 + (gAlt - 0.5) * dot(vMasc, vec4(0.7, 0.62, 0.8, 0.8));
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.75 + 0.07, gAresta * 0.85);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vAcab.y + (0.5 - gAlt) * 0.5 * (vMasc.x + vMasc.z * 0.5) - gAresta * 0.12, 0.12, 1.0);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vAcab.x;')
-      .replace('#include <normal_fragment_maps>', RELEVO.v ? `#include <normal_fragment_maps>
-      { float al = gAlt * 0.0052 * (1.0 - 0.65 * vMasc.w); vec2 dh = vec2(dFdx(al), dFdy(al)); vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dtm = dot(sx, r1) * faceDirection; normal = normalize(abs(dtm) * normal + sign(dtm) * (dh.x * r1 + dh.y * r2) * (1.0 - lisa)); }` : '#include <normal_fragment_maps>')
-      .replace('#include <opaque_fragment>', `float cl = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);
-      outgoingLight += uContorno * cl * (0.4 + 0.6 * saturate(normal.y + 0.4)) * (0.2 + 0.36 * vMasc.x + 0.18 * vMasc.w + 0.12 * lisa);
-      outgoingLight = mix(outgoingLight, vColor.rgb * 2.4 * uAceso, vAcab.z);
-      outgoingLight += uCorLuz * uLuz * (0.35 + 0.65 * cl) + uCorSome * gQueima * 3.5;\n#include <opaque_fragment>`);
-  };
-  return m;
+  const u = { uDet: { value: detalhe() }, uRosto: ROSTOS, uLuz: { value: 0 }, uCorLuz: { value: new T.Color(0xffe2c0) }, uSome: { value: 0 }, uCorSome: { value: new T.Color(0xff7a2a) }, uAceso: { value: 1 } };
+  const m = shader({ uniforms: u, vertexColors: true, side: T.DoubleSide, vertPars: VPARS, vert: 'vBorda = borda; vDet = det; vAcab = acab.xyz / 255.0; float cam = floor(acab.w / 40.0 + 0.001); vGasto = (acab.w - cam * 40.0) / 30.0; vRosto = cam > 4.5 ? 1.0 : 0.0; vMasc = vec4(cam < 0.5, cam > 0.5 && cam < 1.5, cam > 1.5 && cam < 2.5, cam > 2.5 && cam < 3.5);',
+    pars: 'uniform sampler2D uDet, uRosto; uniform float uLuz, uSome, uAceso; uniform vec3 uCorLuz, uCorSome; varying vec3 vBorda; varying vec2 vDet; varying vec3 vAcab; varying vec4 vMasc; varying float vGasto, vRosto;', frag: FRAG });
+  m.userData.u = u; return m;
 }

@@ -5,7 +5,8 @@ import { praca, estatua, muralhas, castelo } from './fortaleza.js';
 import { LOCAIS, construirLocais } from './locais.js';
 import { natureza } from './natureza.js';
 import { criarCeu, criarMontanhas, criarNuvens, DIR_SOL, COR_NEVOA } from '../grafico/ceu.js';
-import { criarChamas, criarHalos, criarParticulas, LuzesProximas } from '../grafico/efeitos.js';
+import { criarChamas, criarHalos, criarParticulas } from '../grafico/efeitos.js';
+import { LUZ, Sombras, CAMADA, gravarTochas, tinta } from '../grafico/tinta.js';
 import { loft, recorte } from '../grafico/geometria.js';
 import { Figurante } from '../personagens/figurantes.js';
 import { FALAS } from '../dados/falas.js';
@@ -15,7 +16,7 @@ import { TAU, difAngulo } from '../nucleo/util.js';
 const COROAS = [[0, 2.4, -35.2], [-31.5, 0, 8.5], [31, 0, 11.2], [-11.8, 0, 32.5], [11.5, 2.4, -27.2], [-14.6, 0, -23.6], [24.4, 0, 21.8]];
 
 export async function criarLobby(render, mats, matsPers, tex, passo) {
-  const cena = new T.Scene(); cena.fog = new T.Fog(COR_NEVOA, 55, 430); cena.environmentIntensity = 0.62;
+  const cena = new T.Scene(); cena.fog = new T.Fog(COR_NEVOA, 55, 430);
   const ceu = criarCeu(render, cena, 2048); await passo('Pintando o céu');
   const k = new Construtor();
   k.pedraFlutuante = (g) => { const n = g.attributes.position.count; g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(n * 3).fill(0.42), 3)); const m = new T.Mesh(g, mats.pedra); m.castShadow = true; return m; };
@@ -25,15 +26,14 @@ export async function criarLobby(render, mats, matsPers, tex, passo) {
   construirLocais(k); await passo('Abrindo os portais'); const { tufos } = natureza(k, cena, mats); await passo('Plantando o jardim');
   cena.add(k.lote.construir(mats)); await passo('Acendendo as tochas');
 
-  // sol com sombra que acompanha o jogador
-  const sol = new T.DirectionalLight(0xffcf9c, 3.1); sol.castShadow = true; const s = sol.shadow; s.camera.near = 10; s.camera.far = 130; s.bias = -0.0004; s.normalBias = 0.045; cena.add(sol, sol.target);
-  cena.add(new T.HemisphereLight(0xb0aef2, 0x7a5a62, 1.45));
+  // o sol é um só e não se move: o cenário grava a própria sombra uma vez
+  LUZ.uSol.value.copy(DIR_SOL); LUZ.uNevCor.value.set(COR_NEVOA);
 
   // partículas ambientes
   for (const [x, z] of [[-20, 12], [18, -16], [-14, -20], [22, 16], [0, 24]]) k.particulas.push({ p: new T.Vector3(x, 0.4, z), n: 12, r: 7, tam: 0.075, cor: 0xffd98a, tipo: 2 });
   const chamas = criarChamas(k.chamas), halos = criarHalos(k.halos, tex.mancha), part = criarParticulas(k.particulas, tex.mancha); cena.add(chamas, halos, part);
   k.moveis.forEach((m) => cena.add(m.o));
-  const luzes = new LuzesProximas(cena, k.luzes);
+  gravarTochas(k.luzes);
 
   // NPCs
   const npcs = [];
@@ -46,7 +46,7 @@ export async function criarLobby(render, mats, matsPers, tex, passo) {
 
   // coroas
   const gc = [recorte([[-0.24, -0.1], [-0.3, 0.17], [-0.13, 0.05], [0, 0.26], [0.13, 0.05], [0.3, 0.17], [0.24, -0.1]], 0.08, { chanfro: 0.015 })].map((g) => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; })[0];
-  const mc = new T.MeshStandardMaterial({ color: 0xffc04a, metalness: 0.9, roughness: 0.28, emissive: 0x7a4200, emissiveIntensity: 0.9 });
+  const mc = tinta({ color: 0xffb838, metal: 1, vertexColors: false, brilho: 0x8a5a18 });
   const coroas = COROAS.map(([x, y, z], i) => { const m = new T.Mesh(gc, mc); m.position.set(x, y + 1, z); cena.add(m); const h = new T.Sprite(new T.SpriteMaterial({ map: tex.mancha, color: 0xffb040, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.55 })); h.scale.setScalar(1.7); m.add(h); return { id: i, o: m, y: y + 1 }; });
 
   // pássaros sobre as torres
@@ -57,15 +57,12 @@ export async function criarLobby(render, mats, matsPers, tex, passo) {
   const F = 26, fp = new Float32Array(F * 3).fill(-50), fv = new Float32Array(F * 3), fg = new T.BufferGeometry(); fg.setAttribute('position', new T.BufferAttribute(fp, 3));
   const faiscas = new T.Points(fg, new T.PointsMaterial({ color: 0xffc060, size: 0.07, map: tex.mancha, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); faiscas.frustumCulled = false; cena.add(faiscas); let fvida = 0, golpe = 0;
 
-  const alvoSol = new T.Vector3();
+  cena.traverse((o) => { if (!o.isMesh || !o.castShadow) return; if (!o.layers.isEnabled(CAMADA.move)) o.layers.enable(CAMADA.fixa); });
+  const sombras = new Sombras(render, cena, DIR_SOL);
   return {
-    cena, mundo: k.mundo, locais: LOCAIS, npcs, coroas, sol, luzes, tufos, part, ceu, fontes: k.luzes, aoMartelar: null,
+    cena, mundo: k.mundo, locais: LOCAIS, npcs, coroas, sombras, tufos, part, ceu, fontes: k.luzes, aoMartelar: null,
     atualizar(dt, t, p, camPos) {
-      // a sombra anda em passos do tamanho de um texel, para não tremer
-      const l = s.camera.right * 2, q = l / s.mapSize.x; alvoSol.set(p.x, p.y, p.z); const lado = new T.Vector3(DIR_SOL.z, 0, -DIR_SOL.x).normalize(), cima = lado.clone().cross(DIR_SOL).negate();
-      const a = Math.round(alvoSol.dot(lado) / q) * q - alvoSol.dot(lado), b = Math.round(alvoSol.dot(cima) / q) * q - alvoSol.dot(cima); alvoSol.addScaledVector(lado, a).addScaledVector(cima, b);
-      sol.target.position.copy(alvoSol); sol.position.copy(alvoSol).addScaledVector(DIR_SOL, 60);
-      ceu.position.copy(camPos); luzes.atualizar(dt, p, t);
+      ceu.position.copy(camPos); sombras.atualizar(p); LUZ.uChama.value = 0.76 + 0.05 * Math.sin(t * 11) * Math.sin(t * 7.3);
       for (const m of k.moveis) if (m.tipo === 'flutua') { m.o.position.y = m.y + Math.sin(t * 0.9 + m.f) * 0.16; m.o.rotation.set(t * 0.2 + m.f, t * 0.3, 0); }
       for (const c of coroas) if (c.o.visible) { c.o.rotation.y = t * 1.6 + c.id; c.o.position.y = c.y + Math.sin(t * 2 + c.id) * 0.09; }
       for (const n of npcs) {

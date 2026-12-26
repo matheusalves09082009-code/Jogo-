@@ -9,13 +9,14 @@ import { CameraJogo, MODOS } from './nucleo/camera.js';
 import { Entrada } from './nucleo/entrada.js';
 import { Salvamento } from './nucleo/salvamento.js';
 import { Audio } from './nucleo/audio.js';
-import { PERFIS, detectar, ResolucaoDinamica } from './nucleo/qualidade.js';
+import { abaixo, PERFIS, detectar, ResolucaoDinamica } from './nucleo/qualidade.js';
 import { criarTexturas } from './grafico/texturas.js';
-import { criarMateriais, aplicarRelevo, relogio } from './grafico/materiais.js';
+import { criarMateriais, relogio } from './grafico/materiais.js';
+import { sombraMacia } from './grafico/tinta.js';
+import { carregarRostos } from './personagens/rostos.js';
 import { criarLobby } from './lobby/lobby.js';
 import { RAIO_PRACA } from './lobby/fortaleza.js';
 import { Guerreiro, materiaisPersonagem } from './personagens/guerreiro.js';
-import { relevoPersonagens } from './personagens/superficie.js';
 import { Hud, $ } from './interface/hud.js';
 import { Paineis } from './interface/paineis.js';
 import { Vitrine } from './interface/vitrine.js';
@@ -38,18 +39,18 @@ class Jogo {
     const cfg = () => this.save.d.cfg; let etapa = 0; const total = 21, barra = $('#carga u'), rotulo = $('#carga p');
     const passo = async (txt) => { if (txt) rotulo.textContent = txt; barra.style.width = Math.min(100, (++etapa / total) * 100) + '%'; await new Promise((r) => setTimeout(r, 0)); };
     try { this.r = new T.WebGLRenderer({ canvas: $('#tela'), antialias: true, powerPreference: 'high-performance' }); } catch { rotulo.textContent = 'Este aparelho não conseguiu abrir o 3D (WebGL). Atualize o navegador ou tente no Chrome.'; return; }
-    const r = this.r; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.type = T.PCFSoftShadowMap; r.info.autoReset = false;
+    const r = this.r; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.04; r.info.autoReset = false;
     r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.save.gravar(); this.estado = 'perdido'; this.hud?.aviso('O 3D foi interrompido pelo aparelho. Recarregando...', 'engrenagem'); setTimeout(() => location.reload(), 1800); });
     this.perfil = cfg().qualidade === 'auto' ? detectar() : cfg().qualidade;
-    await passo('Talhando as pedras'); const tex = await criarTexturas(512, () => passo()); this.mats = criarMateriais(tex); const mp = materiaisPersonagem();
+    await passo('Talhando as pedras'); const tex = await criarTexturas(512, () => passo()); await carregarRostos(); this.mats = criarMateriais(tex); const mp = materiaisPersonagem();
     const capa = CAPAS.find((c) => c.id === this.save.d.capa) || CAPAS[0]; this.heroi = new Guerreiro(mp, capa); await passo('Vestindo o campeão');
     this.lobby = await criarLobby(r, this.mats, mp, tex, passo); const L = this.lobby; L.cena.add(this.heroi.grupo, this.heroi.malhaCapa);
     // sombra de contato: ancora o herói no chão mesmo sem sombras em tempo real
     this.contato = new T.Mesh(new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tex.mancha, color: 0x0a0618, transparent: true, opacity: 0.6, depthWrite: false })); this.contato.renderOrder = 1; L.cena.add(this.contato);
-    this.vitrine = new Vitrine(r, this.mats, new Guerreiro(mp, capa), L.cena.environment, tex);
+    this.vitrine = new Vitrine(r, this.mats, new Guerreiro(mp, capa), tex);
     this.audio = new Audio(cfg); this.cam = new CameraJogo(1, L.mundo); this.entrada = new Entrada($('#toque'), $('#manche'), cfg); this.hud = new Hud(this); this.paineis = new Paineis(this); this.hud.criarPlacas([...L.locais, PATIO]);
     this.combate = new Combate(this, new Impactos(L.cena, L.mundo), criarTreino(L, this.mats)); this.hud.combate = new HudCombate(this); this.provas = new Provas(this, mp, tex); this.entrada.clicar = () => this.hud.combate.ant.on && this.combate.pedir('r'); await passo('Armando o pátio de treino');
-    this.res = new ResolucaoDinamica(() => this.redimensionar()); this.heroi.animador.aoPisar = (c) => this.audio.pisada(c, this.naGrama()); L.aoMartelar = (p) => this.audio.martelo(p.distanceTo(this.pos));
+    this.res = new ResolucaoDinamica(() => this.redimensionar(), () => this.aliviar()); this.heroi.animador.aoPisar = (c) => this.audio.pisada(c, this.naGrama()); L.aoMartelar = (p) => this.audio.martelo(p.distanceTo(this.pos));
     L.coroas.forEach((c) => (c.o.visible = !this.save.d.stats.coroas.includes(c.id)));
     const golpe = (k) => () => !this.fila.length && this.combate.pedir(k);
     Object.assign(this.entrada.acoes, { j: golpe('r'), k: golpe('p'), ' ': golpe('e'), q: golpe('h'), r: golpe('u'), e: () => (this.fila.length ? this.avancarFala() : this.interagir()), enter: () => this.fila.length && this.avancarFala(), c: () => this.estado === 'jogo' && !this.paineis.aberto && this.trocarCamera(), escape: () => (this.paineis.aberto ? this.fechar() : this.fila.length ? this.encerrarFala() : this.estado === 'jogo' && this.abrir('config')) });
@@ -67,16 +68,17 @@ class Jogo {
 
   /* ---------- configuração ---------- */
   aplicarConfig(k) {
-    const c = this.save.d.cfg; document.documentElement.style.setProperty('--e', c.escala); document.body.classList.toggle('canhoto', c.canhoto); $('#fps').hidden = !c.fps; this.audio.volumes(); this.cam.semTremor = !c.tremor; this.save.marcar(); if (!['qualidade', 'tudo'].includes(k)) return;
-    this.perfil = c.qualidade === 'auto' ? detectar() : c.qualidade; const q = PERFIS[this.perfil], L = this.lobby, s = L.sol.shadow; this.r.shadowMap.enabled = q.sombra > 0; L.sol.castShadow = q.sombra > 0;
-    if (q.sombra) { s.mapSize.set(q.sombra, q.sombra); s.map?.dispose(); s.map = null; s.camera.left = s.camera.bottom = -q.area; s.camera.right = s.camera.top = q.area; s.camera.updateProjectionMatrix(); }
-    L.luzes.quantidade(q.luzes); aplicarRelevo(this.mats, q.relevo); relevoPersonagens(q.relevo); L.part.geometry.setDrawRange(0, Math.floor(L.part.userData.total * q.part)); L.tufos.forEach((t) => (t.count = Math.floor(t.userData.total * q.capim))); L.cena.traverse((o) => { if (o.isMesh && o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
-    this.composer?.dispose(); this.composer = null; this.res.f = 1; this.res.espera = 3;
-    if (q.brilho) { const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }); this.composer = new EffectComposer(this.r, rt); this.composer.addPass(new RenderPass(L.cena, this.cam.cam)); this.composer.addPass((this.bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.34, 0.55, 0.86))); this.composer.addPass(new OutputPass()); }
+    const c = this.save.d.cfg; document.documentElement.style.setProperty('--e', c.escala); document.body.classList.toggle('canhoto', c.canhoto); $('#fps').hidden = !c.fps; this.audio.volumes(); this.cam.semTremor = !c.tremor; this.save.marcar(); if (!['qualidade', 'tudo', 'alivio'].includes(k)) return;
+    if (k !== 'alivio') this.queda = 0; this.perfil = abaixo(c.qualidade === 'auto' ? detectar() : c.qualidade, this.queda); const q = PERFIS[this.perfil], L = this.lobby;
+    L.sombras.ajustar(q); sombraMacia(q.macia); L.part.geometry.setDrawRange(0, Math.floor(L.part.userData.total * q.part)); L.tufos.forEach((t) => (t.count = Math.floor(t.userData.total * q.capim)));
+    this.composer?.dispose(); this.composer = null; this.res.zerar();
+    if (q.brilho) { const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 2 }); this.composer = new EffectComposer(this.r, rt); this.composer.addPass(new RenderPass(L.cena, this.cam.cam)); this.composer.addPass((this.bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.32, 0.5, 1.9))); this.composer.addPass(new OutputPass()); }
     this.redimensionar();
   }
+  /** O aparelho não acompanhou nem com a resolução no mínimo: usa os efeitos do perfil de baixo até a pessoa escolher outro. */
+  aliviar() { if (this.perfil === 'baixa') return false; this.queda++; this.aplicarConfig('alivio'); this.hud.aviso('Efeitos reduzidos para manter o jogo fluido', 'engrenagem'); return true; }
   redimensionar() {
-    const l = innerWidth, a = innerHeight, px = Math.min(devicePixelRatio || 1, PERFIS[this.perfil].px) * this.res.f; this.l = l; this.a = a; this.r.setPixelRatio(px); this.r.setSize(l, a, false); if (this.composer) { this.composer.setPixelRatio(px); this.composer.setSize(l, a); this.bloom.setSize((l * px) / 2, (a * px) / 2); }
+    const l = innerWidth, a = innerHeight, px = Math.min(devicePixelRatio || 1, PERFIS[this.perfil].px) * this.res.f; this.l = l; this.a = a; this.r.setPixelRatio(px); this.r.setSize(l, a, false); if (this.composer) { this.composer.setPixelRatio(px); this.composer.setSize(l, a); this.bloom.setSize((l * px) / 3, (a * px) / 3); }
     this.cam.cam.aspect = l / a; this.cam.cam.updateProjectionMatrix(); this.lobby.part.material.uniforms.esc.value = a * px;
   }
 

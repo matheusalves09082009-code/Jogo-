@@ -1,12 +1,14 @@
 // Capa com física de tecido (Verlet): pesa, balança e não atravessa o corpo.
 import * as T from 'three';
+import { CAMADA, tinta } from '../grafico/tinta.js';
 
 const COL = 9, LIN = 12, PASSO = 1 / 60;
 const _v = new T.Vector3(), _a = new T.Vector3(), _b = new T.Vector3(), _d = new T.Vector3(), _m = new T.Matrix4();
 
 export class Capa {
-  constructor(h, textura, { largura = 0.46, barra = 0.86, compr = 1.12, y = 1.485, z = -0.135 } = {}) {
-    this.h = h; const n = COL * LIN;
+  constructor(h, textura, { largura = 0.5, barra = 0.92, compr = null, y = 0.225, z = -0.2 } = {}) {
+    // medidas saem do corpo: y e z partem do osso do peito e a barra para um palmo acima do chão
+    this.h = h; const n = COL * LIN, pos = h.prop?.pos || {}, yp = (this.yPeito = pos.peito?.[1] ?? 1.27), r = h.prop?.largo ?? 1; y += yp; compr ??= y - 0.2;
     this.p = new Float32Array(n * 3); this.ant = new Float32Array(n * 3); this.local = [];
     this.rest = []; const uv = [], I = [];
     for (let l = 0; l < LIN; l++) for (let c = 0; c < COL; c++) {
@@ -25,13 +27,13 @@ export class Capa {
     }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(this.p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(I); g.computeVertexNormals();
-    this.material = new T.MeshStandardMaterial({ map: textura, side: T.DoubleSide, roughness: 0.88 });
-    this.malha = new T.Mesh(g, this.material); this.malha.castShadow = this.malha.receiveShadow = true; this.malha.frustumCulled = false;
+    this.material = tinta({ map: textura, dupla: true, vertexColors: false });
+    this.malha = new T.Mesh(g, this.material); this.malha.castShadow = true; this.malha.layers.enable(CAMADA.move); this.malha.frustumCulled = false;
     // esferas/cápsulas do corpo: [osso a, osso b, raio]
-    this.capsulas = [['peito', 'pescoco', 0.185], ['quadril', 'peito', 0.18], ['coxaE', 'canelaE', 0.115], ['coxaD', 'canelaD', 0.115], ['canelaE', 'peE', 0.1], ['canelaD', 'peD', 0.1], ['bracoE', 'antebracoE', 0.085], ['bracoD', 'antebracoD', 0.085]];
+    this.capsulas = [['peito', 'pescoco', 0.185], ['quadril', 'peito', 0.18], ['coxaE', 'canelaE', 0.12], ['coxaD', 'canelaD', 0.12], ['canelaE', 'peE', 0.105], ['canelaD', 'peD', 0.105], ['bracoE', 'antebracoE', 0.1], ['bracoD', 'antebracoD', 0.1]].map(([a, b, q]) => [a, b, q * r]);
     this.acum = 0; this.t = 0; this.reiniciar();
   }
-  trocarTextura(t) { this.material.map?.dispose(); this.material.map = t; this.material.needsUpdate = true; }
+  trocarTextura(t) { const m = this.material.userData.u.uMapa; m.value.dispose(); m.value = t; }
   reiniciar() {
     this.h.grupo.updateMatrixWorld(true); _m.copy(this.h.corpo.matrixWorld);
     this.local.forEach((l, i) => { _v.copy(l).applyMatrix4(_m).toArray(this.p, i * 3); }); this.ant.set(this.p);
@@ -42,7 +44,7 @@ export class Capa {
     const esc = h.corpo.matrixWorld.getMaxScaleOnAxis(), peito = h.ossos.peito;
     // ombros presos ao peito
     const fixos = [];
-    for (let c = 0; c < COL; c++) { _v.copy(this.local[c]); _v.y -= 1.27; fixos.push(_v.applyMatrix4(peito.matrixWorld).clone()); }
+    for (let c = 0; c < COL; c++) { _v.copy(this.local[c]); _v.y -= this.yPeito; fixos.push(_v.applyMatrix4(peito.matrixWorld).clone()); }
     if (fixos[0].distanceTo(_v.fromArray(p, 0)) > 1.5) { this.reiniciar(); return; }
     // em saltos e quedas, o tecido acompanha parte da subida e da descida em vez de ficar em pé
     const yp = peito.matrixWorld.elements[13], dy = yp - (this.yp ?? yp); this.yp = yp; if (Math.abs(dy) > 0.03 && Math.abs(dy) < 1) for (let i = COL; i < COL * LIN; i++) { p[i * 3 + 1] += dy * 0.72; ant[i * 3 + 1] += dy * 0.72; }

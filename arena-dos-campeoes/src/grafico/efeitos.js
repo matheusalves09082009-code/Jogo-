@@ -59,23 +59,3 @@ export function criarPortal(r, a, b, oval = 1) {
         vec3 c=mix(a*0.32,b,br*0.85); c+=b*smoothstep(0.66,0.97,r)*0.95; c+=mix(b,vec3(1.0),0.65)*pow(max(0.0,1.0-r*2.0),2.4)*0.75; float al=smoothstep(1.0,0.95,r)*(0.95+0.05*br); gl_FragColor=vec4(c,al);\n#include <colorspace_fragment>\n }` });
   const x = new T.Mesh(new T.CircleGeometry(r, 40).scale(1, oval, 1), m); x.renderOrder = 3; x.name = 'portal'; return x;
 }
-
-/** Poucas luzes reais que migram para as fontes mais próximas do jogador, sem piscar. */
-export class LuzesProximas {
-  constructor(cena, fontes) { this.cena = cena; this.fontes = fontes; this.luzes = []; this.espera = 0; }
-  quantidade(n) {
-    while (this.luzes.length > n) { const l = this.luzes.pop(); this.cena.remove(l.o); l.o.dispose(); }
-    while (this.luzes.length < n) { const o = new T.PointLight(0xffffff, 0, 13, 1.7); this.cena.add(o); this.luzes.push({ o, f: null, k: 0 }); }
-    this.espera = 0;
-  }
-  atualizar(dt, p, t) {
-    if (!this.luzes.length) return;
-    if ((this.espera -= dt) <= 0) { this.espera = 0.4; this.perto = [...this.fontes].sort((a, b) => a.p.distanceToSquared(p) - b.p.distanceToSquared(p)).slice(0, this.luzes.length); }
-    const usadas = new Set(this.luzes.filter((l) => this.perto.includes(l.f)).map((l) => l.f));
-    for (const l of this.luzes) {
-      const fica = l.f && this.perto.includes(l.f); l.k += ((fica ? 1 : 0) - l.k) * Math.min(1, dt * 5);
-      if (!fica && l.k < 0.03) { const n = this.perto.find((f) => !usadas.has(f)); if (n) { l.f = n; usadas.add(n); l.o.position.copy(n.p); l.o.color.set(n.cor); l.o.distance = n.alc || 13; } }
-      if (l.f) l.o.intensity = l.k * l.f.i * (l.f.fixa ? 1 : 0.86 + 0.14 * Math.sin(t * 11 + l.f.p.x) * Math.sin(t * 7.3 + l.f.p.z));
-    }
-  }
-}

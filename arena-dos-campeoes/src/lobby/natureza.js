@@ -1,20 +1,17 @@
 // Vegetação instanciada (uma malha por espécie), rochas e adereços soltos.
 import * as T from 'three';
 import { Lote, loft, tubo, bloco, pedra } from '../grafico/geometria.js';
-import { relogio } from '../grafico/materiais.js';
+import { tinta } from '../grafico/tinta.js';
 import { fbm, TAU, limitar } from '../nucleo/util.js';
 import { an, box, COR } from './construtor.js';
 import { LOCAIS } from './locais.js';
 import { construirPatio } from './patio.js';
 
 /** Balanço suave das folhas, mais forte no alto. */
-function balanco(m, forca) {
-  m.onBeforeCompile = (s) => { s.uniforms.uT = relogio; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
+const balanco = (forca, op) => tinta({ ...op, vert: `
     #ifdef USE_INSTANCING
-      float fz=instanceMatrix[3].x*0.7+instanceMatrix[3].z*0.9; transformed.xz += vec2(sin(uT*1.4+fz+position.y),cos(uT*1.1+fz))*${forca.toFixed(3)}*position.y*position.y;
-    #endif`); };
-  m.customProgramCacheKey = () => 'balanco' + forca; return m;
-}
+      float fz=instanceMatrix[3].x*0.7+instanceMatrix[3].z*0.9; transformed.xz += vec2(sin(uT*1.4+fz+position.y),cos(uT*1.1+fz))*${forca.toFixed(4)}*position.y*position.y;
+    #endif` });
 function malhaUnica(fn, alea, mats) { const l = new Lote(alea); fn(l); const g = l.construir(mats, { setorizar: false }); return g.children.map((c) => [c.geometry, c.material]); }
 function instanciar(cena, partes, lista, sombra = true) {
   const o = new T.Object3D();
@@ -22,7 +19,7 @@ function instanciar(cena, partes, lista, sombra = true) {
 }
 
 export function natureza(k, cena, mats) {
-  const al = k.alea, M = { ...mats, copa: balanco(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.0012), capim: balanco(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide }), 0.22) };
+  const al = k.alea, M = { ...mats, copa: balanco(0.0012), capim: balanco(0.22, { dupla: true }) };
   const copa = (l, x, y, z, r, c1, c2) => l.add('copa', pedra(r, al, 0.82, 1), { p: [x, y, z], cor: 0xffffff, var: 0.14, pintar: (v, c, n) => c.lerpColors(new T.Color(c1), new T.Color(c2), limitar(n.y * 0.5 + 0.42 + (v.y - y) / r * 0.2)) });
   const arvores = [
     (l) => { l.add('pedra', tubo([[0, -0.2, 0], [0.12, 1.3, 0.05], [-0.1, 2.6, 0], [0.1, 3.7, 0.1]], [0.42, 0.27, 0.22, 0.12], 7), { cor: 0x6b4a42, ao: [0, 1.5, 0.35] }); l.add('pedra', tubo([[-0.05, 2.2, 0], [0.8, 3.1, 0.3], [1.2, 3.7, 0.4]], [0.14, 0.1, 0.05], 5), { cor: 0x6b4a42 }); for (let i = 0; i < 4; i++) { const a = i * 1.6; l.add('pedra', tubo([[0, 0.45, 0], [Math.sin(a) * 0.45, 0.12, Math.cos(a) * 0.45], [Math.sin(a) * 0.85, -0.12, Math.cos(a) * 0.85]], [0.2, 0.13, 0.03], 5), { cor: 0x5c3f3a }); } [[0, 4.6, 0, 1.55], [1.15, 4.0, 0.5, 1.05], [-1.1, 4.1, -0.3, 1.15], [0.2, 4.0, -1.1, 1.05], [-0.4, 4.1, 1.1, 1.0], [0.35, 5.5, 0.2, 0.95]].forEach((c) => copa(l, ...c, 0x2f5a5c, 0x9ac06a)); },

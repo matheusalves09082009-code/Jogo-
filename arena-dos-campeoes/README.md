@@ -54,12 +54,14 @@ Decisões que as próximas fases aproveitam:
 - **Contrato do alvo** (topo de `treino.js`): `pos`, `raio`, `vida`, `receber`, `atualizar`, `atordoar`. Os inimigos entram na lista `combate.alvos` cumprindo o mesmo contrato e ferem o herói por `ctx.ferir`.
 - **Criatura nova**: geometria em `modelos.js`, ataques em `golpes.js`, números em `CRIATURAS` e manias em `pensar` (`inimigo.js`). `DANO` regula a dificuldade geral.
 - **Grupo** (`bando.js`): distribui lugares em volta do herói, libera no máximo dois ataques de perto e dois de longe e escolhe caminhos livres. As ondas da Fase 5 só precisam chamar `bando.criar`.
+- **Rosto pintado** (`rostos.js`, `dados/cabeca.js`): a cabeça do Guerreiro é a malha e a pintura do boneco enviado como referência. Os moradores usam a mesma base com crânio, nariz, pelos e tom próprios. O porte de cartum sai de `proporcao()` (`HEROICO` no `esqueleto.js`).
 - **Superfície única** (`superficie.js`): metal, couro, pano, pele e osso são dados por vértice de um só material, então cada personagem é uma chamada de desenho, mais a arma.
 - **Impactos** têm memória fixa e rodam na GPU: nada é criado durante a luta.
 - **Passos** têm o comprimento medido pela própria perna, para o pé não deslizar em nenhuma velocidade.
 - **Cenário** é juntado por material e por setor: poucas chamadas de desenho e descarte do que está fora da câmera.
 - **Colisão** é analítica (círculos, caixas e rampas) e também serve à câmera. Uma arena cria o próprio `Mundo`.
-- **Luzes**: até 5 luzes reais migram para as fontes mais próximas do jogador.
+- **Luz pintada** (`grafico/tinta.js`): todas as tochas viram um mapa de luz visto de cima, calculado uma vez. O cenário grava a própria sombra uma vez e só quem se move refaz a sua a cada quadro. Não há luzes reais, mapa normal nem reflexo do ambiente.
+- **Qualidade que se ajusta** (`nucleo/qualidade.js`): abaixo de 46 quadros por segundo a resolução cai na medida do atraso; se ainda faltar, o jogo desce um perfil e avisa.
 - **Qualidade**: três perfis e resolução dinâmica, que cede nitidez antes de perder fluidez.
 
 ## Situação

@@ -4,12 +4,13 @@ import { loft, bloco, deformar } from '../grafico/geometria.js';
 import { materialPersonagem } from './superficie.js';
 import { capaTextura } from '../grafico/texturas.js';
 import { RAD, limitar } from '../nucleo/util.js';
-import { Corpo, Humanoide, tronco } from './esqueleto.js';
+import { Corpo, dobra, HEROICO, Humanoide, pegada, tronco } from './esqueleto.js';
 import { Animador } from './animacoes.js';
 import { GOLPES } from './golpes.js';
 import { Capa } from './capa.js';
 import { espadaLonga, escudo } from './armas.js';
-import { A, M, emblemaGeo, cabeca, cabeloRepicado, braco, punho, pernas, bota, troncoPano } from './partes.js';
+import { cabecaPintada } from './rostos.js';
+import { A, M, emblemaGeo, punho, pernas, bota, troncoPano } from './partes.js';
 
 export const AÇO = 0x3d455e, CLARO = 0x8792ac, OURO = 0xd9983a;
 
@@ -18,7 +19,7 @@ export const materiaisPersonagem = () => ({ unico: materialPersonagem() });
 
 /** Couraça: peitoral esculpido em duas placas, gorjal alto e lâminas da cintura sobre couro. */
 export function couraca(C, { base = AÇO, claro = CLARO, ouro = OURO, brasao = 'lobo', couro = 0x3a2620 } = {}) {
-  const g = (a, c, l) => Math.exp(-(((a - c) / l) ** 2)), peit = (k) => (a) => { const b = Math.atan2(Math.sin(a), Math.cos(a)); return 1 + k * (g(Math.abs(b), 0.52, 0.42) - 1.1 * g(b, 0, 0.13)) + 0.02 * g(Math.abs(b), 1.57, 0.4); };
+  const g = (a, c, l) => Math.exp(-(((a - c) / l) ** 2)), peit = (k) => (a) => { const b = Math.atan2(Math.sin(a), Math.cos(a)); return 1 + k * 0.5 * (g(Math.abs(b), 0.6, 0.5) - 0.8 * g(b, 0, 0.1)) + 0.02 * g(Math.abs(b), 1.57, 0.4); };
   const bico = (y0, k) => (v) => { if (v.z > 0 && v.y < y0 + 0.02) v.y -= k * Math.max(0, 1 - Math.abs(v.x) / 0.17); return v; };
   C.add('metal', deformar(loft([A(1.2, 0.17, 0.13, 0.12, 0, { f: peit(0.03) }), A(1.25, 0.196, 0.153, 0.134, 0, { f: peit(0.05) }), A(1.31, 0.216, 0.17, 0.142, 0, { f: peit(0.085) }), A(1.365, 0.224, 0.17, 0.146, 0, { f: peit(0.09) }), A(1.415, 0.212, 0.146, 0.142, 0, { f: peit(0.055) }), A(1.455, 0.182, 0.116, 0.126), A(1.49, 0.13, 0.092, 0.108)], { lados: 26 }), bico(1.2, 0.05)), tronco, claro, { pintar: (v, c) => { if (v.z < 0.02) c.set(base); else c.multiplyScalar(0.72 + 0.5 * limitar((v.y - 1.2) / 0.22)); } });
   // friso da barra e da cava, acompanhando o bico
@@ -50,10 +51,10 @@ export function ombreiras(C, { base = AÇO, claro = CLARO, ouro = OURO, grande =
   });
 }
 
-export function manoplas(C, { base = AÇO, claro = CLARO, ouro = OURO, mao = 0x3a3f50 } = {}) {
+export function manoplas(C, { base = AÇO, claro = CLARO, ouro = OURO, mao = 0x3a3f50, nu = false } = {}) {
   C.lados((l, s) => {
     const x = l * 0.245, z = -0.01;
-    C.add('metal', loft([A(1.2, 0.06, 0.062, 0.06, z, { x }), A(1.27, 0.07, 0.074, 0.07, z, { x }), A(1.335, 0.073, 0.077, 0.074, z, { x })], { lados: 10 }), 'braco' + s, base);
+    if (!nu) C.add('metal', loft([A(1.2, 0.06, 0.062, 0.06, z, { x }), A(1.27, 0.07, 0.074, 0.07, z, { x }), A(1.335, 0.073, 0.077, 0.074, z, { x })], { lados: 10 }), 'braco' + s, base);
     C.add('metal', loft([A(1.125, 0.05, 0.03, 0.055, z, { x }), A(1.17, 0.061, 0.04, 0.074, z, { x }), A(1.212, 0.05, 0.03, 0.058, z, { x })], { lados: 10 }), () => [['braco' + s, 0.5], ['antebraco' + s, 0.5]], claro); // cotoveleira
     C.add('metal', loft([A(1.15, 0.01, 0.03, 0.04, z, { x: x + l * 0.05 }), A(1.17, 0.018, 0.036, 0.05, z, { x: x + l * 0.056 }), A(1.19, 0.01, 0.03, 0.04, z, { x: x + l * 0.05 })], { lados: 8 }), () => [['braco' + s, 0.5], ['antebraco' + s, 0.5]], ouro);
     C.add('metal', loft([A(0.915, 0.043, 0.045, 0.043, z, { x }), A(0.98, 0.047, 0.05, 0.047, z, { x }), A(1.07, 0.061, 0.063, 0.061, z, { x }), A(1.125, 0.068, 0.066, 0.072, z, { x })], { lados: 10 }), 'antebraco' + s, claro);
@@ -100,14 +101,24 @@ export function cintura(C, { base = AÇO, claro = CLARO, ouro = OURO, couro = 0x
   C.add('couro', loft([A(-0.035, 0.014, 0.014), A(-0.03, 0.024, 0.02), A(0.02, 0.022, 0.02), A(0.03, 0.012, 0.012)], { lados: 8 }), 'quadril', 0x7a4a2a, { m: M(0.17, 0.965, 0.115) });
 }
 
+export const PELE = 0xd98a62, VINCO = 0x8a3a24;
+/** Braço forte à mostra: deltoide, bíceps e antebraço, com os vincos pintados como no resto da pele. */
+export function bracoNu(C, { pele = PELE, vinco = VINCO, k = 1, ate = 0.92, topo = 9 } = {}) {
+  const cv = new T.Color(vinco), cl = new T.Color(pele).lerp(new T.Color(0xffd0a0), 0.45);
+  C.lados((l, s) => {
+    const x = l * 0.245, r = (n) => n * k, b = (v) => v.y > 1.42 ? [['clavicula' + s, 0.35], ['braco' + s, 0.65]] : dobra('braco' + s, 'antebraco' + s, 1.17, 0.045)(v);
+    C.add('pele', loft([A(ate, r(0.036), r(0.038), r(0.036), -0.008, { x }), A(1.0, r(0.045), r(0.047), r(0.046), -0.008, { x }), A(1.09, r(0.058), r(0.056), r(0.056), -0.01, { x }), A(1.14, r(0.054), r(0.05), r(0.054), -0.012, { x }), A(1.175, r(0.048), r(0.049), r(0.05), -0.012, { x }), A(1.205, r(0.053), r(0.058), r(0.056), -0.01, { x }), A(1.255, r(0.064), r(0.075), r(0.066), -0.006, { x }), A(1.31, r(0.067), r(0.077), r(0.071), -0.006, { x }), A(1.355, r(0.064), r(0.068), r(0.069), -0.008, { x }), A(1.4, r(0.07), r(0.072), r(0.072), -0.008, { x }), A(1.49, r(0.06), r(0.062), r(0.062), -0.008, { x: l * 0.228 }), A(1.53, r(0.03), r(0.03), r(0.03), -0.008, { x: l * 0.21 })].filter((q) => q.c[1] <= topo), { lados: 14 }), b, pele, { pintar: (v, c) => {
+      const px = (v.x - x) * l, a = Math.atan2(px, v.z + 0.008), t = (q, w) => Math.exp(-(((v.y - q) / w) ** 2)); c.lerp(cl, limitar(0.5 * t(1.29, 0.045) * Math.max(0, Math.cos(a - 0.3)) + 0.3 * t(1.08, 0.04))); c.lerp(cv, limitar(0.75 * t(1.355, 0.012) + 0.6 * t(1.188, 0.014) * Math.max(0, Math.cos(a)) + 0.35 * Math.max(0, -px / 0.06))); } });
+  });
+}
+
 let geo = null;
 function modelar() {
   if (geo) return geo;
-  const C = new Corpo(), pele = 0xe0a981;
-  troncoPano(C, 0x211d28); braco(C, 0x211d28, { ate: 0.92, grosso: 1.06 }); pernas(C, 0x25212c, { grosso: 1.05 });
-  couraca(C); ombreiras(C); manoplas(C); grevas(C); cintura(C);
-  const m = cabeca(C, { pele, barbear: 0.3, sobrancelha: 9, cabelo: 0x1a1420 }); cabeloRepicado(C, m, 0x17121d, 0x43344f);
-  C.add('pele', bloco(0.0035, 0.052, 0.006, 0.001), 'cabeca', 0xf0c4a4, { m: m.clone().multiply(M(-0.05, 1.7, 0.0865, -0.1, -0.35, 0.18)) }); // cicatriz
+  const C = new Corpo();
+  troncoPano(C, 0x211d28); bracoNu(C); pernas(C, 0x25212c, { grosso: 1.05 });
+  couraca(C); ombreiras(C); manoplas(C, { nu: true }); grevas(C); cintura(C);
+  cabecaPintada(C);
   // cachecol: duas voltas com dobras irregulares
   const dobras = (f, k) => (a) => 1 + Math.sin(a * 5 + f) * k + Math.sin(a * 9 + f * 2) * k * 0.6, v = 0xa81622;
   C.add('pano', loft([A(1.482, 0.105, 0.1, 0.1, 0.004, { f: dobras(0, 0.05) }), A(1.5, 0.138, 0.134, 0.126, 0.002, { f: dobras(0.4, 0.06) }), A(1.532, 0.136, 0.132, 0.122, 0, { f: dobras(0.9, 0.05) }), A(1.556, 0.108, 0.104, 0.1, -0.002, { f: dobras(1.2, 0.04) }), A(1.55, 0.075, 0.07, 0.07, -0.002)], { lados: 18, tampas: false }), 'peito', v);
@@ -115,7 +126,7 @@ function modelar() {
   C.add('pano', loft([A(1.385, 0.004, 0.006, 0.006, 0.212, { x: 0.092 }), A(1.425, 0.04, 0.012, 0.01, 0.192, { x: 0.075 }), A(1.47, 0.05, 0.02, 0.014, 0.148, { x: 0.05 }), A(1.53, 0.035, 0.02, 0.02, 0.108, { x: 0.04 })], { lados: 7 }), 'peito', 0x98131f);
   // broches da capa
   C.lados((l) => C.add('metal', loft([A(-0.01, 0.022), A(0.004, 0.026), A(0.013, 0.014)], { lados: 8 }), 'peito', OURO, { m: M(l * 0.13, 1.475, 0.108, 1.0, 0, -l * 0.35) }));
-  return (geo = C.geometrias());
+  return (geo = C.geometrias({ prop: HEROICO, cel: 0.034 }));
 }
 
 /**
@@ -126,7 +137,7 @@ function modelar() {
 export class Guerreiro extends Humanoide {
   constructor(mats, capa = { cor: '#8f1420', claro: '#c62836' }) {
     super(modelar(), mats, 1.04);
-    this.espada = espadaLonga(mats); this.espada.position.set(0, -0.074, 0); this.prender('maoD', this.espada);
+    this.espada = espadaLonga(mats); this.espada.position.set(0, pegada(this.prop), 0); this.prender('maoD', this.espada);
     this.escudo = escudo(mats); this.escudo.position.set(0.105, -0.12, 0.015); this.escudo.quaternion.setFromEuler(new T.Euler(68 * RAD, 0, 0)).multiply(new T.Quaternion().setFromEuler(new T.Euler(0, 82 * RAD, 0)));
     this.prender('antebracoE', this.escudo);
     this.animador = new Animador(this, 'guerreiro', { escala: 1.04, ocioso: ['inspecionar', 'alongar'] });
@@ -136,7 +147,7 @@ export class Guerreiro extends Humanoide {
   tocar(g) { this.animador.tocar(g); }
   golpear(id, entrada) { this.animador.golpear(GOLPES[id], entrada); }
   /** Base e ponta da lâmina no mundo, para o rastro e os impactos. */
-  lamina(a, b) { const m = this.ossos.maoD.matrixWorld; a.set(0, -0.074, 0.3).applyMatrix4(m); b.set(0, -0.074, 1.06).applyMatrix4(m); }
+  lamina(a, b) { const m = this.ossos.maoD.matrixWorld; const y = pegada(this.prop); a.set(0, y, 0.3).applyMatrix4(m); b.set(0, y, 1.06).applyMatrix4(m); }
   trocarCapa(c) { this.capa.trocarTextura(capaTextura(c.cor, c.claro, 'lobo')); }
   atualizar(dt, vel, op = {}) { this.animador.atualizar(dt, vel, op); this.capa.atualizar(dt, op.chao ?? this.grupo.position.y, op.vento ?? 1); }
 }

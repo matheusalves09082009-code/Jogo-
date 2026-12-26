@@ -2,7 +2,8 @@
 // Convenção: personagem olha para +z; lado esquerdo dele = +x. Pose de repouso sem rotações.
 import * as T from 'three';
 import { suavizar } from '../nucleo/util.js';
-import { Superficie } from './superficie.js';
+import { indexar, Superficie } from './superficie.js';
+import { CAMADA } from '../grafico/tinta.js';
 
 export const OSSOS = [
   ['quadril', null, 0, 0.98, 0], ['coluna', 'quadril', 0, 1.1, 0], ['peito', 'coluna', 0, 1.27, 0],
@@ -28,6 +29,11 @@ export function proporcao(op) {
   return { ...p, pos: N, escala };
 }
 
+/** Porte de cartum dos campeões e da guarda: cabeça grande, ombros e mãos largos, pernas curtas e firmes. */
+export const HEROICO = proporcao({ perna: 0.76, tronco: 1.02, ombro: 1.26, braco: 1.02, cabeca: 1.3, mao: 1.4, pe: 1.32, gPerna: 1.26, gBraco: 1.34, largo: 1.16, fundo: 1.14 });
+/** Distância do pulso ao centro da mão fechada. */
+export const pegada = (prop) => -0.074 * (prop?.mao || 1);
+
 // Peso suave na dobra: acima de y0 pertence a `a`, abaixo a `b`.
 export const dobra = (a, b, y0, r = 0.05) => (v) => { const k = suavizar(y0 + r, y0 - r, v.y); return [[a, 1 - k], [b, k]]; };
 
@@ -45,7 +51,7 @@ export class Corpo {
   add(tipo, geo, ossos, cor, op = {}) {
     if (op.m) geo.applyMatrix4(op.m);
     const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position.array, v = new T.Vector3(), c = new T.Color(), base = new T.Color(cor);
-    this.s.por(tipo, P, (i, nr) => { c.copy(base); if (op.pintar) op.pintar(v.fromArray(P, i * 3), c, nr); return c; });
+    this.s.por(tipo, P, (i, nr) => { c.copy(base); if (op.pintar) op.pintar(v.fromArray(P, i * 3), c, nr); return c; }, tipo === 'rosto' ? g.attributes.uv.array : null);
     for (let i = 0; i < P.length / 3; i++) {
       const w = typeof ossos === 'string' ? [[ossos, 1]] : ossos(v.fromArray(P, i * 3)), o = [0, 0, 0, 0], q = [0, 0, 0, 0];
       w.slice(0, 4).forEach(([nome, p], k) => { o[k] = this.ind[nome]; q[k] = p; }); this.si.push(...o); this.sw.push(...q);
@@ -60,7 +66,7 @@ export class Corpo {
       const { pos, escala } = op.prop, P = this.s.p, nomes = OSSOS.map((o) => o[0]), E = nomes.map(escala);
       for (let i = 0; i < P.length / 3; i++) { const v = [0, 0, 0]; for (let k = 0; k < 4; k++) { const w = this.sw[i * 4 + k]; if (!w) continue; const b = this.si[i * 4 + k], a = POS[nomes[b]], n = pos[nomes[b]]; for (let e = 0; e < 3; e++) v[e] += w * (n[e] + (P[i * 3 + e] - a[e]) * E[b][e]); } P[i * 3] = v[0]; P[i * 3 + 1] = v[1]; P[i * 3 + 2] = v[2]; }
     }
-    const g = this.s.geometria({ chao: 0, ...op }); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(this.si, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(this.sw, 4)); this.s = null; if (op.prop) g.userData.prop = op.prop; return { unico: g };
+    const g = this.s.geometria({ chao: 0, ...op }); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(this.si, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(this.sw, 4)); this.s = null; if (op.prop) g.userData.prop = op.prop; return { unico: indexar(g) };
   }
 }
 
@@ -80,11 +86,11 @@ export class Humanoide {
     this.esqueleto = esq; this.malhas = [];
     for (const mat in geometrias) {
       const m = new T.SkinnedMesh(geometrias[mat], materiais[mat]);
-      m.castShadow = m.receiveShadow = true; m.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 1.9); // cobre qualquer pose, sem recalcular
+      m.castShadow = true; m.layers.enable(CAMADA.move); m.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 1.9); // cobre qualquer pose, sem recalcular
       this.corpo.add(m); m.bind(esq); this.malhas.push(m);
     }
   }
-  prender(osso, objeto) { this.ossos[osso].add(objeto); objeto.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return objeto; }
+  prender(osso, objeto) { this.ossos[osso].add(objeto); objeto.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.layers.enable(CAMADA.move); } }); return objeto; }
 }
 
 /** Congela a pose atual em geometria estática. Usado na estátua do antigo campeão. */
@@ -92,8 +98,8 @@ export function congelar(h, extras = []) {
   h.grupo.updateMatrixWorld(true); h.esqueleto.update();
   const saida = [], v = new T.Vector3(), inv = h.grupo.matrixWorld.clone().invert();
   for (const m of h.malhas) {
-    const g = m.geometry, p = new Float32Array(g.attributes.position.count * 3);
-    for (let i = 0; i < p.length / 3; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld).applyMatrix4(inv); v.toArray(p, i * 3); }
+    const g = m.geometry, ix = g.index, p = new Float32Array(ix.count * 3);
+    for (let i = 0; i < p.length / 3; i++) { m.getVertexPosition(ix.getX(i), v); v.applyMatrix4(m.matrixWorld).applyMatrix4(inv); v.toArray(p, i * 3); }
     const r = new T.BufferGeometry(); r.setAttribute('position', new T.BufferAttribute(p, 3)); saida.push(r);
   }
   for (const o of extras) o.traverse((m) => {
