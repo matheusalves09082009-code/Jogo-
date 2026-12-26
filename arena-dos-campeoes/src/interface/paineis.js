@@ -61,6 +61,6 @@ export class Paineis {
     if (a === 'ir') { j.fechar(); j.abrir(v); }
     if (a === 'qual') { d.cfg.qualidade = v; j.audio.clique(); j.aplicarConfig('qualidade'); this.desenhar(); }
     if (a === 'cheia') { const f = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); Promise.resolve(f).then(() => { screen.orientation?.lock?.('landscape').catch(() => {}); if (this.aberto === 'config') this.desenhar(); }).catch(() => j.hud.aviso('A tela cheia não é permitida aqui', 'cadeado')); }
-    if (a === 'apagar') { if (b.dataset.certeza) { j.save.apagar(); location.reload(); } else { b.dataset.certeza = 1; b.textContent = 'Toque de novo para apagar'; setTimeout(() => { if (b.isConnected) { delete b.dataset.certeza; b.textContent = 'Apagar progresso'; } }, 3500); } }
+    if (a === 'apagar') { if (b.dataset.certeza) { j.save.apagar().then(() => location.reload()); } else { b.dataset.certeza = 1; b.textContent = 'Toque de novo para apagar'; setTimeout(() => { if (b.isConnected) { delete b.dataset.certeza; b.textContent = 'Apagar progresso'; } }, 3500); } }
   }
 }

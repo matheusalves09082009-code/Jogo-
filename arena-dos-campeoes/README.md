@@ -56,7 +56,7 @@ Decisões que as próximas fases aproveitam:
 | Guerreiro: modelo, andar, correr, gestos, capa | Funciona |
 | Três câmeras, toque, teclado, configurações | Funciona |
 | Missões do lobby, moedas, nível, coroas, loja de capas | Funciona |
-| Salvamento em LocalStorage | Funciona |
+| Salvamento em LocalStorage, com cópia em IndexedDB | Funciona |
 | Música do lobby e sons | Funciona (sintetizados) |
 | Nível do personagem | Sobe, mas ainda não altera atributos |
 | Atributos e habilidade do Guerreiro | Só texto, até a Fase 3 |

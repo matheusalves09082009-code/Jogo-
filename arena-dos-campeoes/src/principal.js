@@ -27,6 +27,7 @@ class Jogo {
   constructor() { this.save = new Salvamento(); this.estado = 'carga'; this.pos = new T.Vector3(0, 0, 14.5); this.vel = new T.Vector2(); this.rumo = Math.PI; this.t = 0; this.fila = []; }
 
   async iniciar() {
+    await this.save.carregar();
     const cfg = () => this.save.d.cfg; let etapa = 0; const total = 20, barra = $('#carga u'), rotulo = $('#carga p');
     const passo = async (txt) => { if (txt) rotulo.textContent = txt; barra.style.width = Math.min(100, (++etapa / total) * 100) + '%'; await new Promise((r) => setTimeout(r, 0)); };
     try { this.r = new T.WebGLRenderer({ canvas: $('#tela'), antialias: true, powerPreference: 'high-performance' }); } catch { rotulo.textContent = 'Este aparelho não conseguiu abrir o 3D (WebGL). Atualize o navegador ou tente no Chrome.'; return; }
