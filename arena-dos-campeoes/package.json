@@ -1,0 +1,18 @@
+{
+  "name": "arena-dos-campeoes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Arena dos Campeões: jogo 3D de ação e combate por ondas para Android e navegador",
+  "scripts": {
+    "build": "node ferramentas/montar.mjs",
+    "dev": "node ferramentas/montar.mjs --servir",
+    "test": "node ferramentas/testar.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-semi-condensed": "^6.0.0",
+    "@fontsource/grenze": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  }
+}

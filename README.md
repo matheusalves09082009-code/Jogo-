@@ -56,3 +56,7 @@ Abra `http://localhost:8000` no navegador. Para jogar no celular, publique a pas
 Nenhuma imagem é carregada: todos os personagens são gerados por código quando o jogo abre.
 
 Usa [three.js](https://threejs.org) (licença MIT) e as fontes Grenze Gotisch e Alegreya Sans (licença OFL), incluídas na pasta.
+
+## Outro jogo neste repositório
+
+[Arena dos Campeões](arena-dos-campeoes/README.md): jogo 3D de ação medieval, em desenvolvimento por fases. Abra `arena-dos-campeoes/index.html`.

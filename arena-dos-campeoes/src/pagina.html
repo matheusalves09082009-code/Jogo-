@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Arena dos Campeões</title>
+<meta name="claude:search" content="Arena dos Campeões, jogo 3D de ação e fantasia medieval em português, feito para celular Android e navegador. Primeira fase: um guerreiro de armadura e capa explora uma fortaleza nas montanhas ao pôr do sol, com três câmeras, joystick na tela, moradores para conversar, missões, coroas escondidas e uma loja de capas. Visual low poly detalhado, no espírito de Hades e V Rising.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0a1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>/*ESTILO*/</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<div id="toque"></div>
+<div id="placas" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <button id="perfil" aria-label="Ver campeão"><canvas width="176" height="176"></canvas><span><b>Guerreiro</b><small>Nível <i id="nivel">1</i></small><u><s id="xp"></s></u></span></button>
+  <button id="missoesBt" class="chapa"></button>
+  <div id="direita"><div id="moedas" class="chapa"><svg viewBox="0 0 24 24"><use href="#i-moeda"/></svg><b>0</b></div>
+    <button id="cameraBt" class="redondo" aria-label="Trocar câmera"><svg viewBox="0 0 24 24"><use href="#i-camera"/></svg></button>
+    <button id="configBt" class="redondo" aria-label="Configurações"><svg viewBox="0 0 24 24"><use href="#i-engrenagem"/></svg></button></div>
+  <button id="usar" hidden><kbd>E</kbd><span></span></button>
+  <div id="fps" hidden></div>
+</div>
+<div id="manche"><i></i></div>
+<div id="lugar" aria-live="polite"><b></b><span></span></div>
+<div id="avisos" aria-live="polite"></div>
+<div id="fala" hidden><div class="moldura"><b></b><p></p><button class="botao">Continuar</button></div></div>
+<div id="painel" hidden></div>
+
+<div id="titulo">
+  <h1><svg viewBox="0 0 100 60" aria-hidden="true"><use href="#i-coroa"/></svg><span>Arena dos</span><strong>Campeões</strong><em>Combate por ondas</em></h1>
+  <div id="carga"><p>Preparando a fortaleza</p><i><u></u></i></div>
+  <button id="jogar" class="botao grande" hidden>Entrar na fortaleza</button>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="g-ouro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".45" stop-color="#f0b84a"/><stop offset="1" stop-color="#9a5a14"/></linearGradient>
+  <symbol id="i-coroa" viewBox="0 0 100 60"><path fill="url(#g-ouro)" d="M14 50 4 16 28 32 50 2 72 32 96 16 86 50ZM16 53H84V59H16Z"/><path fill="#c3202e" d="M50 33l6 8-6 8-6-8zM27 38l4 5-4 5-4-5zM73 38l4 5-4 5-4-5z"/></symbol>
+  <symbol id="i-moeda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="url(#g-ouro)"/><circle cx="12" cy="12" r="7.8" fill="none" stroke="#8a5212" stroke-width="1.1"/><path fill="#8a5212" d="M6.8 15.4 6 9.2l3.2 2.3L12 7.6l2.8 3.9L18 9.2l-.8 6.2z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path fill="currentColor" d="M3 8.2h3.6L8.4 5.4h7.2l1.8 2.8H21v10.6H3zM12 9.6a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zm0 2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6z" fill-rule="evenodd"/></symbol>
+  <symbol id="i-engrenagem" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M10.3 2.5h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.2l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.2l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></symbol>
+  <symbol id="i-pergaminho" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M6 3h12.5A2.5 2.5 0 0 1 21 5.500V8h-4v10.500A2.500 2.500 0 0 1 14.500 21H5.500A2.500 2.500 0 0 1 3 18.500V17h3zM9 7.500V9h5V7.500zm0 4V13h5v-1.500z"/></symbol>
+  <symbol id="i-cadeado" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M7 10V7.500a5 5 0 0 1 10 0V10h2v11H5V10zm2.200 0h5.600V7.500a2.800 2.800 0 0 0-5.600 0zM12 13.500a1.700 1.700 0 0 0-.9 3.100V18.500h1.800v-1.900a1.700 1.700 0 0 0-.9-3.100z"/></symbol>
+  <symbol id="i-espadas" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3l3.500.6 7.300 7.900 1.600-1.700L21 4l.4-1-3.700.6-5.700 6.300 2 2.200zM4.600 14.200l2 2L4 18.800 5.200 20l2.600-2.600 2 2 1.400-1.400-5.200-5.200zm14.800 0-1.400-1.400-5.200 5.200 1.400 1.400 2-2 2.600 2.600 1.200-1.200-2.600-2.600zM12 12l-2.400-2.600L8 11l2.500 2.600z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" d="M4 12.500l5.500 5.500L20 6.500"/></symbol>
+</defs></svg>
+<script>/*CODIGO*/</script>
+</body>
+</html>
