@@ -3,6 +3,8 @@
 import * as T from 'three';
 import { RAD, limitar, aproximar, suavizar } from '../nucleo/util.js';
 import { OSSOS } from './esqueleto.js';
+import { Solucionador } from './cinematica.js';
+import { POSE_DEFESA } from './golpes.js';
 
 const NOMES = OSSOS.map((o) => o[0]);
 const COXA = 0.425, CANELA = 0.415, TORNOZELO = 0.1;
@@ -117,6 +119,9 @@ export const GESTOS = {
     [1.6, { peito: [-8, 0, -4], claviculaE: [0, 0, 12], claviculaD: [0, 0, -12], bracoE: [18, 0, 36], antebracoE: [-74, 0, 0], bracoD: [18, 0, -36], cabeca: [-6, -28, -8] }], [3, {}]] },
 };
 
+// Defesa: braços e tronco por cima das pernas, para poder andar com o escudo erguido.
+const SUPERIOR = /coluna|peito|pescoco|cabeca|clavicula|braco|mao/; let defesaQ = null;
+const defesa = () => { if (!defesaQ) { const k = new Solucionador(); k.avaliar(POSE_DEFESA, 0); defesaQ = Object.fromEntries(NOMES.filter((n) => SUPERIOR.test(n)).map((n) => [n, k.q[n].clone()])); } return defesaQ; };
 const _e = new T.Euler(), _q = new T.Quaternion(), _q2 = new T.Quaternion();
 const PERNAS = /coxa|canela|^pe[ED]/;
 
@@ -128,9 +133,24 @@ export class Animador {
     this.base = this.h.ossos.quadril.position.y; this.aoPisar = null; this.atual = {};
     for (const n of NOMES) this.atual[n] = new T.Quaternion();
     this.pesos = { andar: 0, correr: 0 };
+    this.ik = new Solucionador(); this.golpe = null; this.tg = 0; this.troca = null; this.defesa = 0; this.torcao = 0;
+  }
+  /** Inicia um golpe resolvido por cinemática, emendando com a pose que está na tela. */
+  golpear(g, entrada = 0.07) { this.fotografar(entrada); this.golpe = g; this.tg = 0; this.gesto = null; this.ocio = 0; }
+  soltarGolpe(saida = 0.2) { if (!this.golpe) return; this.fotografar(saida); this.golpe = null; }
+  fotografar(dur) {
+    const o = this.h.ossos, f = this.foto || (this.foto = { q: Object.fromEntries(NOMES.map((n) => [n, new T.Quaternion()])), p: new T.Vector3() });
+    for (const n of NOMES) f.q[n].copy(o[n].quaternion); f.p.copy(o.quadril.position); f.s = this.h.corpo.position.y; f.g = Math.atan2(Math.sin(this.h.corpo.rotation.y), Math.cos(this.h.corpo.rotation.y)); this.troca = { t: 0, dur };
+  }
+  /** Última camada: golpe por cima do ciclo e emenda suave entre um e outro. */
+  combinar(dt) {
+    const o = this.h.ossos, c = this.h.corpo, e = this.h.corpo.scale.x, q = o.quadril.position; let s = 0, g = 0; q.x = q.z = 0;
+    if (this.golpe) { this.tg += dt; if (this.tg >= this.golpe.dur && !this.golpe.segura) this.soltarGolpe(); else { const k = this.ik; k.avaliar(this.golpe.k, this.tg); for (const n of NOMES) o[n].quaternion.copy(k.q[n]); q.copy(k.quadril); s = k.salto * e; g = k.gira; } }
+    if (this.troca) { const t = this.troca; t.t += dt; const k = suavizar(0, t.dur, t.t), f = this.foto; if (k >= 1) this.troca = null; else { for (const n of NOMES) o[n].quaternion.slerpQuaternions(f.q[n], _q.copy(o[n].quaternion), k); q.lerpVectors(f.p, q.clone(), k); s = f.s + (s - f.s) * k; g = f.g + (g - f.g) * k; } }
+    c.position.y = s; c.rotation.y = g;
   }
   tocar(nome) { this.gesto = GESTOS[nome]; this.pg = 0; this.nomeGesto = nome; this.ocio = 0; }
-  get ocupado() { return !!this.gesto; }
+  get ocupado() { return !!this.gesto || !!this.golpe; }
 
   /** vel em m/s; op.olhar = [yaw, pitch] para onde a cabeça aponta; op.incl = inclinação na curva. */
   atualizar(dt, vel = 0, op = {}) {
@@ -139,9 +159,11 @@ export class Animador {
     this.pesos.correr = corr * mov; this.pesos.andar = (1 - corr) * mov;
     const antes = this.fase;
     const ciclo = CICLO.andar * (1 - corr) + CICLO.correr * corr;
-    this.fase = (this.fase + (vel * dt) / (ciclo * this.escala)) % 1;
+    this.fase = (this.fase + (vel * dt * (op.sentido ?? 1)) / (ciclo * this.escala) + 1) % 1;
     if (this.aoPisar && mov > 0.5) for (const p of [0.04, 0.54]) if ((antes < p && this.fase >= p) || (antes > 0.9 && this.fase < 0.1 && p < 0.1 && this.fase >= p)) this.aoPisar(corr);
 
+    this.defesa = aproximar(this.defesa, op.defesa ? 1 : 0, op.defesa ? 26 : 12, dt); this.torcao = aproximar(this.torcao, op.torcao || 0, 9, dt);
+    if (this.golpe || op.defesa || op.alerta) this.ocio = 0;
     if (vel < 0.05 && !this.gesto && this.ocioso.length) { this.ocio += dt; if (this.ocio > 9) this.tocar(this.ocioso[Math.floor(Math.random() * this.ocioso.length)]); } else if (vel > 0.05) this.ocio = 0;
 
     const camadas = [[CICLOS.parado(this.t, this.estilo), 1]];
@@ -173,6 +195,7 @@ export class Animador {
         const base = _q.clone(), alvo = (p) => { const r = p[n]; return r ? new T.Quaternion().setFromEuler(new T.Euler(...r.map((x) => x * RAD))) : base.clone(); };
         _q.copy(alvo(gp[0]).slerp(alvo(gp[1]), gp[2]));
       }
+      if (this.defesa > 0.01 && SUPERIOR.test(n)) _q.slerp(defesa()[n], this.defesa);
       this.atual[n].slerp(_q, rig);
       this.h.ossos[n].quaternion.copy(this.atual[n]);
     }
@@ -181,8 +204,9 @@ export class Animador {
     this.olhar[0] = aproximar(this.olhar[0], limitar(oy, -1.1, 1.1) * livre, 6, dt); this.olhar[1] = aproximar(this.olhar[1], limitar(ox, -0.5, 0.5) * livre, 6, dt);
     const gira = (osso, x, y, z) => { _q.setFromEuler(_e.set(x, y, z)); this.h.ossos[osso].quaternion.multiply(_q); };
     gira('cabeca', this.olhar[1] * 0.6, this.olhar[0] * 0.55, 0); gira('pescoco', this.olhar[1] * 0.3, this.olhar[0] * 0.25, 0); gira('peito', 0, this.olhar[0] * 0.12, 0);
-    this.incl = aproximar(this.incl, op.incl || 0, 8, dt); gira('quadril', 0, 0, this.incl); gira('coluna', 0, 0, this.incl * 0.5);
+    this.incl = aproximar(this.incl, op.incl || 0, 8, dt); gira('quadril', 0, this.torcao, this.incl); gira('coluna', 0, -this.torcao, 0); gira('coluna', 0, 0, this.incl * 0.5);
     this.alt = this.alt === undefined ? alt : aproximar(this.alt, alt, 26, dt);
-    this.h.ossos.quadril.position.y = this.base + this.alt;
+    this.h.ossos.quadril.position.y = this.base + this.alt - this.defesa * 0.02;
+    this.combinar(dt);
   }
 }

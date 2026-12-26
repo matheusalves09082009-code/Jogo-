@@ -3,6 +3,7 @@ import * as T from 'three';
 import { Lote, loft, bloco } from '../grafico/geometria.js';
 import { an, COR } from '../lobby/construtor.js';
 import { aproximar, semente, TAU } from '../nucleo/util.js';
+import { GOLPES } from '../personagens/golpes.js';
 
 export class Vitrine {
   constructor(render, mats, heroi, ambiente, tex) {
@@ -16,9 +17,11 @@ export class Vitrine {
     const brilho = new T.Sprite(new T.SpriteMaterial({ map: tex.mancha, color: 0x5a3ab8, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.75, fog: false })); brilho.scale.set(9, 7, 1); brilho.position.set(0, 1.7, -4); s.add(brilho);
     this.cam = new T.PerspectiveCamera(30, 1, 0.1, 40); this.giro = 0.35; this.alvo = 0.35; this.vel = 0;
   }
+  /** Mostra uma cadeia de golpes no pedestal. */
+  encadear(ids) { this.vel = 0; this.sequencia = ids.map((id, i) => ({ id, em: i ? GOLPES[ids[i - 1]].encadeia : 0 })); this.heroi.animador.soltarGolpe(0.1); }
   girar(d) { this.alvo += d; }
   desenhar(dt, l, a, retrato) {
-    this.giro = aproximar(this.giro, this.alvo, 9, dt); this.heroi.grupo.rotation.y = this.giro; this.heroi.atualizar(dt, this.vel, { chao: 0, vento: this.vel ? 2.4 : 0.6 });
+    this.giro = aproximar(this.giro, this.alvo, 9, dt); this.heroi.grupo.rotation.y = this.giro; if (this.sequencia?.length && (!this.heroi.animador.golpe || this.heroi.animador.tg >= this.sequencia[0].em)) { this.heroi.golpear(this.sequencia[0].id); this.sequencia.shift(); } this.heroi.atualizar(dt, this.vel, { chao: 0, vento: this.vel ? 2.4 : 0.6 });
     const [x, y, w, h] = retrato ? [0, a * 0.5, l, a * 0.5] : [0, 0, l - Math.min(440, l * 0.46), a], c = this.cam, r = this.r; c.aspect = w / h; c.fov = 30; const d = Math.max(4.9, 2.9 / c.aspect + 1.2); c.position.set(0, 1.42, d); c.lookAt(0, 1.0, 0); c.updateProjectionMatrix();
     r.setViewport(0, 0, l, a); r.setScissorTest(false); r.setClearColor(0x0f0b20); r.clear(); r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.setScissorTest(true); r.render(this.cena, c); r.setScissorTest(false); r.setViewport(0, 0, l, a);
   }

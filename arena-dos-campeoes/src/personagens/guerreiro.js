@@ -6,6 +6,7 @@ import { capaTextura } from '../grafico/texturas.js';
 import { RAD, limitar } from '../nucleo/util.js';
 import { Corpo, Humanoide, dobra, tronco } from './esqueleto.js';
 import { Animador } from './animacoes.js';
+import { GOLPES } from './golpes.js';
 import { Capa } from './capa.js';
 import { espadaLonga, escudo } from './armas.js';
 import { A, M, cabeca, cabeloRepicado, braco, punho, pernas, bota, troncoPano, saia } from './partes.js';
@@ -117,7 +118,8 @@ function modelar() {
 
 /**
  * Contrato que todo campeão segue. Um modelo GLB futuro só precisa entregar os mesmos campos:
- * grupo (posicionado pelo jogo), malhaCapa (em espaço do mundo), atualizar(dt, vel, op), tocar(gesto), trocarCapa().
+ * grupo (posicionado pelo jogo), malhaCapa (em espaço do mundo), atualizar(dt, vel, op), tocar(gesto), trocarCapa(),
+ * golpear(id) e lamina(a, b), usados pelo combate.
  */
 export class Guerreiro extends Humanoide {
   constructor(mats, capa = { cor: '#8f1420', claro: '#c62836' }) {
@@ -130,6 +132,9 @@ export class Guerreiro extends Humanoide {
     this.capa = new Capa(this, capaTextura(capa.cor, capa.claro, 'lobo')); this.malhaCapa = this.capa.malha;
   }
   tocar(g) { this.animador.tocar(g); }
+  golpear(id, entrada) { this.animador.golpear(GOLPES[id], entrada); }
+  /** Base e ponta da lâmina no mundo, para o rastro e os impactos. */
+  lamina(a, b) { const m = this.ossos.maoD.matrixWorld; a.set(0, -0.074, 0.3).applyMatrix4(m); b.set(0, -0.074, 1.06).applyMatrix4(m); }
   trocarCapa(c) { this.capa.trocarTextura(capaTextura(c.cor, c.claro, 'lobo')); }
   atualizar(dt, vel, op = {}) { this.animador.atualizar(dt, vel, op); this.capa.atualizar(dt, op.chao ?? this.grupo.position.y, op.vento ?? 1); }
 }

@@ -44,8 +44,10 @@ export class Capa {
     const fixos = [];
     for (let c = 0; c < COL; c++) { _v.copy(this.local[c]); _v.y -= 1.27; fixos.push(_v.applyMatrix4(peito.matrixWorld).clone()); }
     if (fixos[0].distanceTo(_v.fromArray(p, 0)) > 1.5) { this.reiniciar(); return; }
+    // em saltos e quedas, o tecido acompanha parte da subida e da descida em vez de ficar em pé
+    const yp = peito.matrixWorld.elements[13], dy = yp - (this.yp ?? yp); this.yp = yp; if (Math.abs(dy) > 0.03 && Math.abs(dy) < 1) for (let i = COL; i < COL * LIN; i++) { p[i * 3 + 1] += dy * 0.72; ant[i * 3 + 1] += dy * 0.72; }
     const caps = this.capsulas.map(([a, b, r]) => [new T.Vector3().setFromMatrixPosition(h.ossos[a].matrixWorld), new T.Vector3().setFromMatrixPosition(h.ossos[b].matrixWorld), r * esc]);
-    const frente = _d.set(0, 0, 1).transformDirection(h.grupo.matrixWorld).clone();
+    const frente = _d.set(0, 0, 1).transformDirection(h.corpo.matrixWorld).clone();
     this.acum = Math.min(this.acum + dt, PASSO * 3);
     while (this.acum >= PASSO) {
       this.acum -= PASSO; this.t += PASSO;

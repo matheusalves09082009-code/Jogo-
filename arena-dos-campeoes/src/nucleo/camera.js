@@ -24,6 +24,8 @@ export class CameraJogo {
   girar(dx, dy) { const m = MODOS[this.modo]; this.semToque = 0; this.yawAlvo -= dx; this.pitchAlvo = limitar(this.pitchAlvo + dy, m.min, m.max); }
   aproximarZoom(f) { const m = MODOS[this.modo]; this.zoom[this.modo] = limitar(this.zoom[this.modo] * f, m.dmin / m.dist, m.dmax / m.dist); }
 
+  /** Tremor de impacto, de 0 a 1. */
+  tremer(f) { if (this.semTremor) return; this.abalo = Math.min(1.1, Math.max(this.abalo || 0, Math.sqrt(f))); }
   /** Volta para trás do personagem imediatamente (início de jogo, teleporte). */
   alinhar(rumo, p) { this.yaw = this.yawAlvo = rumo + Math.PI; this.foco.copy(p); this.altura = p.y; }
 
@@ -44,6 +46,7 @@ export class CameraJogo {
     const c = this.cam.position.lerpVectors(alvo, des, this.recuo); c.y = Math.max(c.y, this.mundo.altura(c.x, c.z) + 0.35);
     this.cam.lookAt(alvo.x + cz * P.lado * this.recuo * 0.9, alvo.y, alvo.z - sx * P.lado * this.recuo * 0.9);
     this.perto = c.distanceTo(alvo);
+    if (this.abalo > 0.001) { this.abalo *= Math.exp(-7.5 * dt); const f = this.abalo * this.abalo * 0.3, q = this.t2 = (this.t2 || 0) + dt * 34; c.x += Math.sin(q * 1.3) * f; c.y += Math.sin(q * 1.7 + 1) * f; this.cam.rotateZ(Math.sin(q) * f * 0.09); }
     if (Math.abs(this.cam.fov - P.fov) > 0.01) { this.cam.fov = P.fov; this.cam.updateProjectionMatrix(); }
   }
   /** Passeio de abertura, usado na tela de título. */

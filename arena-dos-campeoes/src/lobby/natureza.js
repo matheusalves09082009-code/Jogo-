@@ -1,10 +1,11 @@
-// Vegetação instanciada (uma malha por espécie), rochas, adereços soltos e pátio de treino.
+// Vegetação instanciada (uma malha por espécie), rochas e adereços soltos.
 import * as T from 'three';
 import { Lote, loft, tubo, bloco, pedra } from '../grafico/geometria.js';
 import { relogio } from '../grafico/materiais.js';
 import { fbm, TAU, limitar } from '../nucleo/util.js';
 import { an, box, COR } from './construtor.js';
 import { LOCAIS } from './locais.js';
+import { construirPatio } from './patio.js';
 
 /** Balanço suave das folhas, mais forte no alto. */
 function balanco(m, forca) {
@@ -47,12 +48,7 @@ export function natureza(k, cena, mats) {
 }
 
 function aderecos(k) {
-  // pátio de treino: bonecos e alvo, prontos para receber o combate da Fase 3
-  const b = (x, z, r) => k.em(Lote.pos(x, 0, z, r), () => {
-    k.add('madeira', loft([an(0, 0.09), an(1.9, 0.075)], { lados: 7 }), { cor: COR.madeiraEsc, uv: { cil: 0.1 } }); k.add('madeira', bloco(1.45, 0.1, 0.1, 0.02), { p: [0, 1.35, 0], cor: COR.madeiraEsc }); for (const a of [0, Math.PI / 2]) k.add('madeira', bloco(1, 0.12, 0.14, 0.03), { p: [0, 0.07, 0], r: [0, a, 0], cor: COR.madeira });
-    k.add('pano', loft([an(0.75, 0.16), an(0.9, 0.27), an(1.3, 0.31), an(1.52, 0.2), an(1.56, 0.09)], { lados: 10 }), { cor: 0xcfa560, ao: [0.6, 1.4, 0.3] }); k.add('pano', loft([an(1.6, 0.1), an(1.72, 0.17), an(1.9, 0.17), an(2.02, 0.08)], { lados: 9 }), { cor: 0xd8b070 }); for (const y of [0.95, 1.25]) k.add('pano', loft([an(y, 0.3), an(y + 0.05, 0.31)], { lados: 10, tampas: false }), { cor: 0x7a4a2c }); for (const s of [-1, 1]) k.add('pano', loft([an(-0.16, 0.05), an(0, 0.09), an(0.18, 0.05)], { lados: 7 }), { p: [s * 0.62, 1.35, 0], r: [0, 0, 1.57], cor: 0xcfa560 }); k.add('metal', loft([an(1.84, 0.2), an(1.95, 0.18), an(2.1, 0.05)], { lados: 10 }), { cor: 0x707a90 }); k.bloqueiaC(0, 0, 0.4, 2);
-  });
-  b(-24.5, 8.6, 1.9); b(-26.8, 6.4, 1.6); b(-22.6, 11, 2.2);
+  construirPatio(k);
   k.poste(-20.8, 6.2); k.poste(20.8, -6.4); k.poste(-20.6, -6.6); k.poste(3.4, 21.4); k.poste(-3.4, 21.4); k.poste(20.9, 6);
   k.banco(-17.2, 9.6, 2.08); k.banco(17.2, 9.6, -2.08); k.banco(-17.2, -9, 1.09); k.banco(17.2, -9, -1.09);
   // acampamento junto ao portão: fogueira, troncos e barris

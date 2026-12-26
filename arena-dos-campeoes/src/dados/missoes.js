@@ -6,4 +6,7 @@ export const MISSOES = [
   { id: 'terraco', nome: 'Vista do alto', txt: 'Suba ao terraço do castelo', meta: 1, feito: (s) => +s.terraco, moedas: 80, xp: 30 },
   { id: 'metros', nome: 'Pernas de campeão', txt: 'Percorra 800 metros', meta: 800, feito: (s) => Math.floor(s.metros), moedas: 150, xp: 60 },
   { id: 'coroas', nome: 'Coroas perdidas', txt: 'Encontre as sete coroas escondidas', meta: 7, feito: (s) => s.coroas.length, moedas: 400, xp: 150 },
+  { id: 'derrubados', nome: 'Palha ao vento', txt: 'Derrube oito alvos no pátio de treino', meta: 8, feito: (s) => s.derrubados, moedas: 150, xp: 70 },
+  { id: 'combos', nome: 'Mestre da lâmina', txt: 'Complete os quatro combos do Guerreiro', meta: 4, feito: (s) => s.combos.length, moedas: 200, xp: 90 },
+  { id: 'contras', nome: 'Olho por olho', txt: 'Apare o autômato e contra-ataque três vezes', meta: 3, feito: (s) => s.contras, moedas: 250, xp: 110 },
 ];

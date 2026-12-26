@@ -6,7 +6,7 @@ export class Mundo {
   constructor() { this.circulos = []; this.caixas = []; this.degraus = []; this.rampas = []; this._v = new T.Vector3(); }
 
   circulo(m, x, z, r, topo = 9, cam = topo > 2.6) {
-    const v = new T.Vector3(x, 0, z).applyMatrix4(m); this.circulos.push({ x: v.x, z: v.z, r, base: v.y, topo: v.y + topo, cam });
+    const v = new T.Vector3(x, 0, z).applyMatrix4(m); const c = { x: v.x, z: v.z, r, base: v.y, topo: v.y + topo, cam }; this.circulos.push(c); return c;
   }
   caixa(m, x, z, hx, hz, topo = 9, ang = 0, cam = topo > 2.6, base = 0) {
     const v = new T.Vector3(x, 0, z).applyMatrix4(m), d = new T.Vector3(Math.cos(ang), 0, -Math.sin(ang)).transformDirection(m);
