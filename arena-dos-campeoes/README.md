@@ -1,6 +1,6 @@
 # Arena dos Campeões
 
-Jogo 3D de ação e combate por ondas para Android e navegador, em Three.js. Esta versão cobre a **Fase 1 (fundação 3D)**, a **Fase 2 (personagem)** e a **Fase 3 (combate)** do documento mestre. O combate é jogado no pátio de treino da fortaleza.
+Jogo 3D de ação e combate por ondas para Android e navegador, em Three.js. Esta versão cobre a **Fase 1 (fundação 3D)**, a **Fase 2 (personagem)**, a **Fase 3 (combate)** e a **Fase 4 (inimigos)** do documento mestre. Treine no pátio e lute nas sete provas do Portal das Arenas.
 
 ## Jogar
 
@@ -40,7 +40,8 @@ O código fica em `src/`. O `index.html` é gerado: não edite à mão.
 | `src/nucleo/` | Câmera, entrada (toque, mouse, teclado), colisão, salvamento, áudio, qualidade gráfica |
 | `src/grafico/` | Modelagem (lofts e lotes), texturas, materiais, céu, fogo, partículas e portais |
 | `src/personagens/` | Esqueleto, animações, capa com física, peças do corpo, armas, Guerreiro e moradores |
-| `src/combate/` | Regras do combate, atributos e alvos de treino |
+| `src/combate/` | Regras do combate, atributos, alvos de treino, projéteis e provas |
+| `src/inimigos/` | Modelos, golpes, inteligência de cada criatura e coordenação do grupo |
 | `src/lobby/` | Fortaleza: peças de construção, estrutura, locais interativos, pátio de treino e vegetação |
 | `src/interface/` | HUD, painéis e sala de exibição 3D |
 | `src/dados/` | Textos e números: campeões, capas, missões e falas |
@@ -50,7 +51,10 @@ Decisões que as próximas fases aproveitam:
 - **Personagens** usam um esqueleto comum de 19 ossos com pele articulada. Um campeão novo é uma lista de peças mais um porte em `animacoes.js`.
 - **Contrato do campeão** (fim de `guerreiro.js`): `grupo`, `malhaCapa`, `atualizar`, `tocar`, `trocarCapa`. Um modelo GLB pode entrar cumprindo o mesmo contrato. O carregador de GLB ainda não existe.
 - **Golpes** são dados em `golpes.js`: poses por posição de mão, lâmina e pés, mais dano, alcance, janela de acerto e encadeamento. `cinematica.js` resolve as juntas.
-- **Contrato do alvo** (topo de `treino.js`): `pos`, `raio`, `vida`, `receber`, `atualizar`, `atordoar`. Os inimigos da Fase 4 entram na lista `combate.alvos` cumprindo o mesmo contrato e ferem o herói por `ctx.ferir`.
+- **Contrato do alvo** (topo de `treino.js`): `pos`, `raio`, `vida`, `receber`, `atualizar`, `atordoar`. Os inimigos entram na lista `combate.alvos` cumprindo o mesmo contrato e ferem o herói por `ctx.ferir`.
+- **Criatura nova**: geometria em `modelos.js`, ataques em `golpes.js`, números em `CRIATURAS` e manias em `pensar` (`inimigo.js`). `DANO` regula a dificuldade geral.
+- **Grupo** (`bando.js`): distribui lugares em volta do herói, libera no máximo dois ataques de perto e dois de longe e escolhe caminhos livres. As ondas da Fase 5 só precisam chamar `bando.criar`.
+- **Superfície única** (`superficie.js`): metal, couro, pano, pele e osso são dados por vértice de um só material, então cada personagem é uma chamada de desenho, mais a arma.
 - **Impactos** têm memória fixa e rodam na GPU: nada é criado durante a luta.
 - **Passos** têm o comprimento medido pela própria perna, para o pé não deslizar em nenhuma velocidade.
 - **Cenário** é juntado por material e por setor: poucas chamadas de desenho e descarte do que está fora da câmera.
@@ -71,9 +75,11 @@ Decisões que as próximas fases aproveitam:
 | Combate do Guerreiro: 4 combos, esquiva, bloqueio, aparo, contra-ataque, habilidade e ultimate | Funciona |
 | Atributos e nível | Valem na luta: vida, dano, proteção, alcance e velocidade |
 | Alvos de treino | Três bonecos e um autômato com dois ataques. Não são os inimigos do jogo |
-| Ferreiro, Portal das Arenas, Portal dos Titãs | Painel informativo, sem função até as Fases 7, 5 e 6 |
+| Inimigos: goblin, esqueleto, orc, lobo, espectro e campeão corrompido | Funciona. Percepção, cerco em grupo, ataques próprios, vida e reação a dano |
+| Provas do Portal das Arenas | Funciona. Sete lutas na praça, provisórias até as arenas próprias da Fase 5 |
+| Ferreiro, Portal dos Titãs | Painel informativo, sem função até as Fases 7 e 6 |
 | Outros cinco campeões | Só ficha, até a Fase 8 |
-| Inimigos com IA, ondas, chefes, equipamentos | Não iniciados |
+| Arenas, ondas, chefes e monstros gigantes, equipamentos | Não iniciados |
 
 ## Licenças
 

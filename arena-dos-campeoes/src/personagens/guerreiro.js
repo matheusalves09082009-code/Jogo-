@@ -1,54 +1,52 @@
 // GUERREIRO: primeiro campeão jogável. Espada longa, escudo do lobo e armadura de placas.
 import * as T from 'three';
-import { loft, tubo, bloco } from '../grafico/geometria.js';
-import { contornoDeLuz } from '../grafico/materiais.js';
+import { loft, bloco, deformar } from '../grafico/geometria.js';
+import { materialPersonagem } from './superficie.js';
 import { capaTextura } from '../grafico/texturas.js';
 import { RAD, limitar } from '../nucleo/util.js';
-import { Corpo, Humanoide, dobra, tronco } from './esqueleto.js';
+import { Corpo, Humanoide, tronco } from './esqueleto.js';
 import { Animador } from './animacoes.js';
 import { GOLPES } from './golpes.js';
 import { Capa } from './capa.js';
 import { espadaLonga, escudo } from './armas.js';
-import { A, M, cabeca, cabeloRepicado, braco, punho, pernas, bota, troncoPano, saia } from './partes.js';
+import { A, M, emblemaGeo, cabeca, cabeloRepicado, braco, punho, pernas, bota, troncoPano } from './partes.js';
 
-export const AÇO = 0x5a6480, CLARO = 0xc3cce0, OURO = 0xe3a53c;
+export const AÇO = 0x3d455e, CLARO = 0x8792ac, OURO = 0xd9983a;
 
-export function materiaisPersonagem() {
-  const m = {
-    metal: new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.78, roughness: 0.36, envMapIntensity: 1.5 }),
-    pano: new T.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.88, side: T.DoubleSide }),
-    pele: new T.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.62 }),
-    cabelo: new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.55 }),
-    brilho: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-  };
-  contornoDeLuz(m.metal); contornoDeLuz(m.pele, 0xa9b6ff, 0.35); contornoDeLuz(m.cabelo); contornoDeLuz(m.pano, 0xa9b6ff, 0.16);
-  return m;
+/** Um material para o corpo todo. Quem precisa piscar ou sumir sozinho (inimigos) cria o seu. */
+export const materiaisPersonagem = () => ({ unico: materialPersonagem() });
+
+/** Couraça: peitoral esculpido em duas placas, gorjal alto e lâminas da cintura sobre couro. */
+export function couraca(C, { base = AÇO, claro = CLARO, ouro = OURO, brasao = 'lobo', couro = 0x3a2620 } = {}) {
+  const g = (a, c, l) => Math.exp(-(((a - c) / l) ** 2)), peit = (k) => (a) => { const b = Math.atan2(Math.sin(a), Math.cos(a)); return 1 + k * (g(Math.abs(b), 0.52, 0.42) - 1.1 * g(b, 0, 0.13)) + 0.02 * g(Math.abs(b), 1.57, 0.4); };
+  const bico = (y0, k) => (v) => { if (v.z > 0 && v.y < y0 + 0.02) v.y -= k * Math.max(0, 1 - Math.abs(v.x) / 0.17); return v; };
+  C.add('metal', deformar(loft([A(1.2, 0.17, 0.13, 0.12, 0, { f: peit(0.03) }), A(1.25, 0.196, 0.153, 0.134, 0, { f: peit(0.05) }), A(1.31, 0.216, 0.17, 0.142, 0, { f: peit(0.085) }), A(1.365, 0.224, 0.17, 0.146, 0, { f: peit(0.09) }), A(1.415, 0.212, 0.146, 0.142, 0, { f: peit(0.055) }), A(1.455, 0.182, 0.116, 0.126), A(1.49, 0.13, 0.092, 0.108)], { lados: 26 }), bico(1.2, 0.05)), tronco, claro, { pintar: (v, c) => { if (v.z < 0.02) c.set(base); else c.multiplyScalar(0.72 + 0.5 * limitar((v.y - 1.2) / 0.22)); } });
+  // friso da barra e da cava, acompanhando o bico
+  C.add('metal', deformar(loft([A(1.194, 0.174, 0.135, 0.124, 0, { f: peit(0.03) }), A(1.202, 0.18, 0.141, 0.13, 0, { f: peit(0.032) }), A(1.214, 0.182, 0.142, 0.131, 0, { f: peit(0.036) }), A(1.221, 0.179, 0.139, 0.128, 0, { f: peit(0.036) })], { lados: 26, tampas: false }), bico(1.2, 0.05)), tronco, ouro);
+  C.lados((l) => C.add('metal', loft([A(1.24, 0.205, 0.165, 0.13, 0, { f: peit(0.05) }), A(1.31, 0.226, 0.183, 0.14, 0, { f: peit(0.085) }), A(1.37, 0.232, 0.181, 0.14, 0, { f: peit(0.09) }), A(1.418, 0.214, 0.153, 0.13, 0, { f: peit(0.055) })], { lados: 6, arco: l > 0 ? [0.62, 1.4] : [-1.4, -0.62], esp: 0.014 }), tronco, base));
+  if (brasao) emblemaGeo(brasao, 0.125, 0.014).forEach((e) => C.add('metal', deformar(e, (v) => { v.z -= v.x * v.x * 2.6; }), 'peito', ouro, { m: M(0, 1.335, 0.186, -0.1) }));
+  // lâminas da cintura, em bico, sobre couro
+  C.add('couro', loft([A(1.0, 0.168, 0.128, 0.128), A(1.08, 0.15, 0.114, 0.112), A(1.16, 0.154, 0.116, 0.112), A(1.23, 0.18, 0.136, 0.122)], { lados: 14 }), tronco, couro);
+  for (let i = 0; i < 4; i++) { const y = 1.035 + i * 0.043, r = 0.163 - (i > 0 ? 0.006 : 0) - (i === 1 || i === 2 ? 0.004 : 0); C.add('metal', deformar(loft([A(y - 0.012, r + 0.004, 0.129, 0.12), A(y + 0.026, r, 0.124, 0.116), A(y + 0.04, r - 0.008, 0.115, 0.108)], { lados: 18, arco: [-2.0, 2.0], esp: 0.008 }), (v) => { if (v.z > 0) v.y -= 0.03 * Math.max(0, 1 - Math.abs(v.x) / 0.14); }), tronco, i % 2 ? base : new T.Color(base).lerp(new T.Color(claro), 0.45)); }
+  C.lados((l) => { C.add('couro', loft([A(1.05, 0.166, 0.126, 0.13), A(1.21, 0.186, 0.146, 0.134)], { lados: 2, arco: l > 0 ? [1.42, 1.66] : [-1.66, -1.42], esp: 0.01 }), tronco, 0x6b4028); C.add('metal', bloco(0.012, 0.03, 0.036, 0.004), tronco, ouro, { m: M(l * 0.172, 1.13, -0.005) }); });
+  C.add('metal', loft([A(1.47, 0.15, 0.108, 0.118), A(1.5, 0.118, 0.1, 0.108, -0.006), A(1.545, 0.104, 0.094, 0.1, -0.01), A(1.565, 0.108, 0.1, 0.104, -0.012)], { lados: 14, tampas: false }), 'peito', base);
+  C.add('metal', loft([A(1.56, 0.11, 0.102, 0.106, -0.012), A(1.572, 0.111, 0.103, 0.107, -0.012)], { lados: 14, tampas: false }), 'peito', ouro);
 }
 
-/** Couraça com quilha central, lâminas do abdômen e gorjal. */
-export function couraca(C, { base = AÇO, claro = CLARO, ouro = OURO } = {}) {
-  const quilha = (k) => (a) => 1 + k * Math.max(0, Math.cos(a)) ** 6;
-  C.add('metal', loft([A(1.165, 0.166, 0.124, 0.116, 0, { f: quilha(0.1) }), A(1.23, 0.192, 0.152, 0.128, 0, { f: quilha(0.12) }), A(1.32, 0.216, 0.168, 0.138, 0, { f: quilha(0.1) }), A(1.4, 0.214, 0.152, 0.138, 0, { f: quilha(0.05) }), A(1.462, 0.178, 0.114, 0.124), A(1.5, 0.12, 0.09, 0.104)], { lados: 18 }), tronco, base);
-  // peitoral claro sobreposto, dos dois lados da quilha
-  C.lados((l) => C.add('metal', loft([A(1.215, 0.196, 0.155, 0.13, 0, { f: quilha(0.12) }), A(1.32, 0.223, 0.175, 0.14, 0, { f: quilha(0.1) }), A(1.395, 0.22, 0.158, 0.14, 0, { f: quilha(0.05) }), A(1.442, 0.196, 0.133, 0.13)], { lados: 5, arco: l > 0 ? [0.1, 1.2] : [-1.2, -0.1], esp: 0.012 }), tronco, claro));
-  C.add('metal', loft([A(1.2, 0.014, 0.006, 0.02, 0.172), A(1.33, 0.012, 0.007, 0.02, 0.187), A(1.44, 0.016, 0.006, 0.02, 0.142)], { lados: 6 }), 'peito', ouro);
-  C.add('metal', new T.OctahedronGeometry(0.026), 'peito', 0xd6202e, { m: M(0, 1.372, 0.176, -0.3, 0, 0, [1, 1.25, 0.6]) });
-  C.add('metal', loft([A(1.352, 0.034, 0.007, 0.02, 0.17), A(1.372, 0.04, 0.008, 0.02, 0.167), A(1.392, 0.034, 0.007, 0.02, 0.158)], { lados: 8 }), 'peito', ouro);
-  for (let i = 0; i < 3; i++) { const y = 1.05 + i * 0.042; C.add('metal', loft([A(y - 0.006, 0.164 - i * 0.002, 0.126, 0.119, 0, { f: quilha(0.07) }), A(y + 0.042, 0.158, 0.119, 0.112, 0, { f: quilha(0.06) }), A(y + 0.05, 0.15, 0.112, 0.105)], { lados: 16 }), tronco, i % 2 ? base : new T.Color(claro).lerp(new T.Color(base), 0.45)); }
-  C.add('metal', loft([A(1.49, 0.128, 0.104, 0.112, -0.004), A(1.515, 0.1, 0.086, 0.094, -0.008), A(1.55, 0.092, 0.08, 0.088, -0.01)], { lados: 12, tampas: false }), 'peito', claro);
-}
-
-export function ombreiras(C, { base = AÇO, claro = CLARO, ouro = OURO, grande = 1, aba = true } = {}) {
+/** Ombreiras em três lâminas largas, com aresta central, friso e gola de proteção contra a lâmina. */
+export function ombreiras(C, { base = AÇO, claro = CLARO, ouro = OURO, grande = 1, aba = true, espinhos = 0 } = {}) {
   C.lados((l, s) => {
-    const x = l * 0.262, k = grande, i = -l * 0.24, o = { x, iz: i };
-    const w = (p) => () => [['clavicula' + s, 1 - p], ['braco' + s, p]];
-    const dome = (y0, y1, r, cor, p, topo = 0.25) => {
-      C.add('metal', loft([A(y1, r * k, r * 1.04 * k, r * 1.04 * k, -0.008, o), A(y1 + (y0 - y1) * 0.35, r * 0.985 * k, r * 1.02 * k, r * 1.02 * k, -0.008, o), A(y1 + (y0 - y1) * 0.72, r * 0.8 * k, r * 0.84 * k, r * 0.84 * k, -0.008, { ...o, x: x - l * 0.006 }), A(y0, r * topo * k, r * topo * k, r * topo * k, -0.008, { ...o, x: x - l * 0.018 })], { lados: 12 }), w(p), cor);
-      C.add('metal', loft([A(y1 - 0.006, r * 1.045 * k, r * 1.08 * k, r * 1.08 * k, -0.008, o), A(y1 + 0.009, r * 1.045 * k, r * 1.08 * k, r * 1.08 * k, -0.008, o)], { lados: 12 }), w(p), ouro);
+    const x = l * 0.268, k = grande, i = -l * 0.3, o = { x, iz: i }, w = (p) => () => [['clavicula' + s, 1 - p], ['braco' + s, p]], fora = l > 0 ? Math.PI / 2 : -Math.PI / 2;
+    const f = (q) => (a) => { const d = Math.atan2(Math.sin(a - fora), Math.cos(a - fora)); return 1 + q * Math.exp(-((d / 0.22) ** 2)); };
+    const lamina = (y0, y1, r, cor, p, topo) => {
+      const R = r * k, h = y0 - y1;
+      C.add('metal', loft([A(y1, R * 1.05, R * 1.08, R * 1.08, -0.008, { ...o, f: f(0.13) }), A(y1 + h * 0.3, R, R * 1.05, R * 1.05, -0.008, { ...o, f: f(0.12) }), A(y1 + h * 0.65, R * 0.86, R * 0.92, R * 0.92, -0.008, { ...o, x: x - l * 0.005, f: f(0.1) }), A(y1 + h * 0.9, R * 0.58, R * 0.64, R * 0.64, -0.008, { ...o, x: x - l * 0.014, f: f(0.06) }), A(y0, R * topo, R * topo, R * topo, -0.008, { ...o, x: x - l * 0.018 })], { lados: 18 }), w(p), cor, { pintar: (v, c) => c.multiplyScalar(0.78 + 0.4 * limitar((v.y - y1) / h)) });
+      C.add('metal', loft([A(y1 - 0.009, R * 1.07, R * 1.1, R * 1.1, -0.008, { ...o, f: f(0.13) }), A(y1 - 0.003, R * 1.1, R * 1.13, R * 1.13, -0.008, { ...o, f: f(0.13) }), A(y1 + 0.008, R * 1.08, R * 1.11, R * 1.11, -0.008, { ...o, f: f(0.13) })], { lados: 18, tampas: false }), w(p), ouro);
     };
-    dome(1.44, 1.345, 0.078, base, 1, 0.7); dome(1.5, 1.395, 0.094, new T.Color(base).lerp(new T.Color(claro), 0.4), 0.8, 0.6); dome(1.572, 1.448, 0.112, claro, 0.55);
-    if (aba) C.add('metal', loft([A(1.535, 0.074, 0.088, 0.088, -0.008, { x: x - l * 0.02, iz: i }), A(1.565, 0.084, 0.098, 0.098, -0.008, { x: x - l * 0.026, iz: i }), A(1.588, 0.087, 0.102, 0.102, -0.008, { x: x - l * 0.034, iz: i })], { lados: 7, arco: l > 0 ? [-2.7, -0.45] : [0.45, 2.7], esp: 0.011 }), w(0.4), base);
-    C.add('metal', new T.IcosahedronGeometry(0.02, 0), w(0.55), ouro, { m: M(x + l * 0.088 * k, 1.5, -0.008) });
+    lamina(1.43, 1.312, 0.084, base, 1, 0.75); lamina(1.5, 1.375, 0.103, new T.Color(base).lerp(new T.Color(claro), 0.35), 0.8, 0.65); lamina(1.6, 1.445, 0.126, claro, 0.5, 0.2);
+    if (aba) { const g = (e) => [A(1.55, 0.082 + e, 0.1 + e, 0.1 + e, -0.008, { x: x - l * 0.024, iz: i * 0.6 }), A(1.592, 0.098 + e, 0.115 + e, 0.115 + e, -0.008, { x: x - l * 0.034, iz: i * 0.6 }), A(1.626, 0.105 + e, 0.122 + e, 0.122 + e, -0.008, { x: x - l * 0.046, iz: i * 0.6 })]; C.add('metal', loft(g(0), { lados: 9, arco: l > 0 ? [-2.7, -0.4] : [0.4, 2.7], esp: 0.012 }), w(0.35), base); C.add('metal', loft(g(0.003).slice(2).concat(A(1.636, 0.109, 0.126, 0.126, -0.008, { x: x - l * 0.049, iz: i * 0.6 })), { lados: 9, arco: l > 0 ? [-2.7, -0.4] : [0.4, 2.7], esp: 0.018 }), w(0.35), ouro); }
+    for (const z of [-0.075, 0.06]) C.add('metal', new T.IcosahedronGeometry(0.013, 1), w(0.5), ouro, { m: M(x + l * 0.088 * k, 1.485, z * k) });
+    for (let n = 0; n < espinhos; n++) { const a = fora + (n - (espinhos - 1) / 2) * 0.7; C.add('metal', loft([A(0, 0.024), A(0.05, 0.017), A(0.13, 0.001)], { lados: 5 }), w(0.5), 0x2a2832, { m: M(x + Math.sin(a) * 0.075 * k - l * 0.012, 1.555, -0.008 + Math.cos(a) * 0.09 * k, Math.cos(a) * 0.6, 0, -Math.sin(a) * 0.75) }); }
   });
 }
 
@@ -81,38 +79,42 @@ export function grevas(C, { base = AÇO, claro = CLARO, ouro = OURO } = {}) {
   });
 }
 
-/** Cinto, bolsas, escarcelas (placas do quadril) e tabardo. */
+/** Cinturão duplo, tiras de couro, escarcelas em camadas e tabardo de ponta rasgada. */
 export function cintura(C, { base = AÇO, claro = CLARO, ouro = OURO, couro = 0x5a3524, pano = 0x9c1420 } = {}) {
-  C.add('pano', loft([A(0.985, 0.178, 0.134, 0.138), A(1.0, 0.182, 0.138, 0.142), A(1.035, 0.176, 0.134, 0.134), A(1.045, 0.168, 0.126, 0.126)], { lados: 16 }), 'quadril', couro);
-  C.add('metal', bloco(0.07, 0.056, 0.022, 0.008), 'quadril', ouro, { m: M(0, 1.013, 0.14) }); C.add('metal', bloco(0.042, 0.03, 0.026, 0.006), 'quadril', 0x3a2118, { m: M(0, 1.013, 0.141) });
   const w = (peso) => (v) => { const t = limitar((0.98 - v.y) / 0.2) * peso, k = limitar(0.5 + v.x * 6); return [['quadril', 1 - t], ['coxaE', t * k], ['coxaD', t * (1 - k)]]; };
+  C.add('couro', loft([A(0.98, 0.18, 0.136, 0.14), A(0.99, 0.186, 0.142, 0.146), A(1.03, 0.18, 0.138, 0.138), A(1.038, 0.172, 0.13, 0.13)], { lados: 18 }), 'quadril', couro);
+  C.add('couro', loft([A(0.945, 0.192, 0.15, 0.154, 0, { iz: 0.12 }), A(0.985, 0.19, 0.147, 0.15, 0, { iz: 0.12 })], { lados: 18, tampas: false }), 'quadril', new T.Color(couro).multiplyScalar(0.7));
+  C.add('metal', loft([A(-0.014, 0.044, 0.036), A(0.002, 0.05, 0.042), A(0.012, 0.036, 0.03)], { lados: 8, fase: 0.39 }), 'quadril', ouro, { m: M(0, 1.008, 0.142, Math.PI / 2) }); C.add('metal', new T.OctahedronGeometry(0.017), 'quadril', 0xb01824, { m: M(0, 1.008, 0.158, 0, 0, 0, [1, 1, 0.6]) });
+  // tiras de couro por baixo, escarcelas de aço por cima
+  for (let i = 0; i < 13; i++) { const a = 0.42 + (i / 12) * (Math.PI * 2 - 0.84); C.add('couro', loft([A(0.72 + (i % 2) * 0.02, 0.222, 0.186, 0.196), A(0.86, 0.205, 0.168, 0.178), A(0.985, 0.18, 0.138, 0.142)], { lados: 2, arco: [a - 0.2, a + 0.2], esp: 0.008 }), w(0.75), new T.Color(couro).multiplyScalar(0.55 + (i % 3) * 0.12)); }
   C.lados((l) => {
-    const arcos = [[0.3, 1.12], [1.18, 2.02], [2.08, 2.75]];
-    arcos.forEach(([a, b], n) => { for (let i = 0; i < 3; i++) {
-      const y = 0.985 - i * 0.062, r = 0.186 + i * 0.014 + (n === 1 ? 0.004 : 0);
-      C.add('metal', loft([A(y - 0.078, r + 0.018, r * 0.83 + 0.012, r * 0.86 + 0.012), A(y - 0.03, r + 0.01, r * 0.82 + 0.004, r * 0.85 + 0.004), A(y, r - 0.004, r * 0.78, r * 0.8)], { lados: 4, arco: l > 0 ? [a, b] : [-b, -a], esp: 0.01 }), w(0.62), i === 2 ? claro : i % 2 ? claro : base);
-      if (i === 2) C.add('metal', loft([A(y - 0.086, r + 0.021, r * 0.83 + 0.015, r * 0.86 + 0.015), A(y - 0.073, r + 0.02, r * 0.83 + 0.014, r * 0.86 + 0.014)], { lados: 4, arco: l > 0 ? [a, b] : [-b, -a], esp: 0.014 }), w(0.62), ouro);
+    [[0.4, 1.16], [1.22, 2.06], [2.12, 2.72]].forEach(([a, b], n) => { for (let i = 0; i < 3; i++) {
+      const y = 0.985 - i * 0.066, r = 0.192 + i * 0.016 + (n === 1 ? 0.006 : 0), arco = l > 0 ? [a, b] : [-b, -a], ult = i === 2;
+      C.add('metal', loft([A(y - 0.086, r + 0.024, r * 0.84 + 0.02, r * 0.87 + 0.02), A(y - 0.03, r + 0.013, r * 0.83 + 0.01, r * 0.86 + 0.01), A(y, r - 0.004, r * 0.79, r * 0.81)], { lados: 5, arco, esp: 0.012 }), w(0.62), ult ? claro : i ? new T.Color(base).lerp(new T.Color(claro), 0.3) : base, { pintar: (v, c) => c.multiplyScalar(0.8 + 0.4 * limitar((v.y - y + 0.086) / 0.086)) });
+      if (ult) C.add('metal', loft([A(y - 0.094, r + 0.028, r * 0.84 + 0.024, r * 0.87 + 0.024), A(y - 0.08, r + 0.027, r * 0.84 + 0.023, r * 0.87 + 0.023)], { lados: 5, arco, esp: 0.018 }), w(0.62), ouro);
     } });
   });
-  // tabardo da frente
-  C.add('pano', loft([A(1.0, 0.18, 0.146, 0.14), A(0.86, 0.2, 0.158, 0.15), A(0.7, 0.22, 0.168, 0.16), A(0.57, 0.24, 0.176, 0.16), A(0.5, 0.25, 0.18, 0.16)], { lados: 4, arco: [-0.33, 0.33], esp: 0.01 }), w(0.8), pano, { pintar: (v, c) => { if (v.y < 0.54) c.set(ouro).multiplyScalar(0.8); else if (Math.abs(v.x) < 0.03) c.multiplyScalar(1.15); } });
-  C.add('pano', bloco(0.075, 0.085, 0.05, 0.014), 'quadril', 0x6b4028, { m: M(-0.15, 0.985, 0.112, 0, -0.75, 0) }); C.add('metal', bloco(0.018, 0.018, 0.06, 0.004), 'quadril', ouro, { m: M(-0.153, 0.985, 0.114, 0, -0.75, 0) });
+  // tabardo com barra dourada e ponta
+  C.add('pano', deformar(loft([A(1.0, 0.18, 0.15, 0.14), A(0.86, 0.2, 0.17, 0.15), A(0.72, 0.21, 0.182, 0.16), A(0.6, 0.225, 0.19, 0.16), A(0.535, 0.235, 0.193, 0.16), A(0.5, 0.24, 0.194, 0.16)], { lados: 8, arco: [-0.42, 0.42], esp: 0.009 }), (v) => { if (v.y < 0.62) v.y += 0.09 * (Math.abs(v.x) / 0.1) - 0.05 + Math.sin(v.x * 95) * 0.008; v.z += Math.cos(v.x * 46) * 0.007; }), w(0.8), pano, { pintar: (v, c) => { const b = 0.45 + 0.9 * Math.abs(v.x) + 0.02; c.multiplyScalar(0.62 + 0.5 * limitar((v.y - 0.45) / 0.5)); if (Math.abs(v.x) > 0.078 || v.y < b + 0.01) c.set(ouro).multiplyScalar(0.6); } });
+  C.add('couro', bloco(0.08, 0.09, 0.055, 0.016), 'quadril', 0x6b4028, { m: M(-0.165, 0.975, 0.115, 0, -0.75, 0) }); C.add('couro', bloco(0.086, 0.035, 0.062, 0.012), 'quadril', 0x54301e, { m: M(-0.166, 1.006, 0.116, 0, -0.75, 0) }); C.add('metal', bloco(0.02, 0.02, 0.066, 0.004), 'quadril', ouro, { m: M(-0.168, 0.985, 0.118, 0, -0.75, 0) });
+  C.add('couro', loft([A(-0.035, 0.014, 0.014), A(-0.03, 0.024, 0.02), A(0.02, 0.022, 0.02), A(0.03, 0.012, 0.012)], { lados: 8 }), 'quadril', 0x7a4a2a, { m: M(0.17, 0.965, 0.115) });
 }
 
 let geo = null;
 function modelar() {
   if (geo) return geo;
   const C = new Corpo(), pele = 0xe0a981;
-  troncoPano(C, 0x2b2530); braco(C, 0x2b2530, { ate: 0.92 }); pernas(C, 0x2a2631);
+  troncoPano(C, 0x211d28); braco(C, 0x211d28, { ate: 0.92, grosso: 1.06 }); pernas(C, 0x25212c, { grosso: 1.05 });
   couraca(C); ombreiras(C); manoplas(C); grevas(C); cintura(C);
-  cabeloRepicado(C, cabeca(C, { pele }), 0x1d1726, 0x4a3b5e);
+  const m = cabeca(C, { pele, barbear: 0.3, sobrancelha: 9, cabelo: 0x1a1420 }); cabeloRepicado(C, m, 0x17121d, 0x43344f);
+  C.add('pele', bloco(0.0035, 0.052, 0.006, 0.001), 'cabeca', 0xf0c4a4, { m: m.clone().multiply(M(-0.05, 1.7, 0.0865, -0.1, -0.35, 0.18)) }); // cicatriz
   // cachecol: duas voltas com dobras irregulares
   const dobras = (f, k) => (a) => 1 + Math.sin(a * 5 + f) * k + Math.sin(a * 9 + f * 2) * k * 0.6, v = 0xa81622;
   C.add('pano', loft([A(1.482, 0.105, 0.1, 0.1, 0.004, { f: dobras(0, 0.05) }), A(1.5, 0.138, 0.134, 0.126, 0.002, { f: dobras(0.4, 0.06) }), A(1.532, 0.136, 0.132, 0.122, 0, { f: dobras(0.9, 0.05) }), A(1.556, 0.108, 0.104, 0.1, -0.002, { f: dobras(1.2, 0.04) }), A(1.55, 0.075, 0.07, 0.07, -0.002)], { lados: 18, tampas: false }), 'peito', v);
   C.add('pano', loft([A(1.545, 0.095, 0.09, 0.092, 0, { f: dobras(2, 0.05), ix: 0.12 }), A(1.562, 0.118, 0.116, 0.11, 0, { f: dobras(2.4, 0.06), ix: 0.12 }), A(1.588, 0.112, 0.108, 0.106, -0.002, { f: dobras(3, 0.05), ix: 0.12 }), A(1.6, 0.085, 0.08, 0.084, -0.004, { ix: 0.12 }), A(1.585, 0.062, 0.058, 0.064, -0.006)], { lados: 18, tampas: false }), () => [['peito', 0.55], ['pescoco', 0.45]], 0xbd1c29);
-  C.add('pano', loft([A(1.3, 0.004, 0.006, 0.006, 0.205, { x: 0.07 }), A(1.38, 0.045, 0.012, 0.01, 0.194, { x: 0.06 }), A(1.47, 0.05, 0.02, 0.014, 0.148, { x: 0.05 }), A(1.53, 0.035, 0.02, 0.02, 0.108, { x: 0.04 })], { lados: 7 }), 'peito', 0x98131f);
+  C.add('pano', loft([A(1.385, 0.004, 0.006, 0.006, 0.212, { x: 0.092 }), A(1.425, 0.04, 0.012, 0.01, 0.192, { x: 0.075 }), A(1.47, 0.05, 0.02, 0.014, 0.148, { x: 0.05 }), A(1.53, 0.035, 0.02, 0.02, 0.108, { x: 0.04 })], { lados: 7 }), 'peito', 0x98131f);
   // broches da capa
-  C.lados((l) => C.add('metal', loft([A(-0.012, 0.03), A(0.004, 0.034), A(0.014, 0.018)], { lados: 8 }), 'peito', OURO, { m: M(l * 0.165, 1.482, 0.085, 1.0, 0, -l * 0.35) }));
+  C.lados((l) => C.add('metal', loft([A(-0.01, 0.022), A(0.004, 0.026), A(0.013, 0.014)], { lados: 8 }), 'peito', OURO, { m: M(l * 0.13, 1.475, 0.108, 1.0, 0, -l * 0.35) }));
   return (geo = C.geometrias());
 }
 

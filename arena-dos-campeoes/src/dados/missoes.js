@@ -9,4 +9,7 @@ export const MISSOES = [
   { id: 'derrubados', nome: 'Palha ao vento', txt: 'Derrube oito alvos no pátio de treino', meta: 8, feito: (s) => s.derrubados, moedas: 150, xp: 70 },
   { id: 'combos', nome: 'Mestre da lâmina', txt: 'Complete os quatro combos do Guerreiro', meta: 4, feito: (s) => s.combos.length, moedas: 200, xp: 90 },
   { id: 'contras', nome: 'Olho por olho', txt: 'Apare o autômato e contra-ataque três vezes', meta: 3, feito: (s) => s.contras, moedas: 250, xp: 110 },
+  { id: 'cacador', nome: 'Caçador de criaturas', txt: 'Vença quinze criaturas nas provas do portal', meta: 15, feito: (s) => Object.values(s.criaturas).reduce((a, b) => a + b, 0), moedas: 250, xp: 120 },
+  { id: 'especies', nome: 'Bestiário vivo', txt: 'Vença uma criatura de cada espécie', meta: 6, feito: (s) => Object.keys(s.criaturas).length, moedas: 300, xp: 140 },
+  { id: 'provas', nome: 'Digno do portal', txt: 'Vença as sete provas', meta: 7, feito: (s) => s.provas.length, moedas: 500, xp: 250 },
 ];

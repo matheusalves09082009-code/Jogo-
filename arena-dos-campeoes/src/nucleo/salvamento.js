@@ -7,7 +7,7 @@ const PADRAO = {
   capa: 'carmesim', capas: ['carmesim'], camera: 'terceira',
   equipamentos: {}, melhorias: {}, conquistas: [],
   missoes: {}, // id -> true quando a recompensa foi recebida
-  stats: { metros: 0, segundos: 0, locais: [], conversas: [], cameras: [], coroas: [], terraco: false, treino: false, derrubados: 0, contras: 0, combos: [], maiorCombo: 0 },
+  stats: { metros: 0, segundos: 0, locais: [], conversas: [], cameras: [], coroas: [], terraco: false, treino: false, derrubados: 0, contras: 0, combos: [], maiorCombo: 0, criaturas: {}, provas: [], recordes: {} },
   cfg: { qualidade: 'auto', sens: 1, inverter: false, canhoto: false, escala: 1, fps: false, tremor: true, numeros: true, vibrar: true, geral: 0.8, musica: 0.6, efeitos: 0.9, ambiente: 0.7 },
 };
 const junta = (p, d) => { const r = Array.isArray(p) ? [...p] : { ...p }; if (d && typeof d === 'object') for (const k in d) r[k] = p?.[k] && typeof p[k] === 'object' && !Array.isArray(p[k]) ? junta(p[k], d[k]) : d[k]; return r; };

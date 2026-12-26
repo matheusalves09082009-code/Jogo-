@@ -39,6 +39,20 @@ export class Audio {
   impacto(v = 1) { this.tom(95, 0.9, 0.55 * v, { tipo: 'sine', ate: 26 }); this.tom(190, 0.3, 0.3 * v, { ate: 45 }); this.sopro(420, 0.7, 0.55 * v, 'efeitos', 0.5, 'lowpass'); this.sopro(1900, 0.35, 0.24 * v); for (const f of [523, 784]) this.tom(f, 1.2, 0.035 * v, { tipo: 'sine', eco: true }); }
   juizo() { if (!this.ctx) return; const t = this.ctx.currentTime; [50, 57, 62, 66, 69, 74].forEach((n, i) => this.tom(nota(n), 1.7 - i * 0.1, 0.05, { em: t + 0.1 + i * 0.11, tipo: i < 2 ? 'sawtooth' : 'triangle', eco: true })); this.varrida(300, 2400, 1.4, 0.12); }
   dor() { this.tom(170, 0.22, 0.26, { tipo: 'square', ate: 70 }); this.sopro(700, 0.14, 0.26); } derrota() { if (!this.ctx) return; const t = this.ctx.currentTime; [62, 58, 55, 50].forEach((n, i) => this.tom(nota(n), 0.9, 0.09, { em: t + i * 0.2, eco: true })); this.baque(); }
+  /* ---------- criaturas ---------- */
+  arco() { this.tom(180, 0.12, 0.2, { ate: 90 }); this.varrida(900, 3200, 0.2, 0.2); } magia() { for (const f of [392, 587, 880]) this.tom(f, 0.5, 0.05, { tipo: 'sine', ate: f * 1.5, eco: true }); this.varrida(500, 1900, 0.4, 0.14); }
+  surgir() { this.tom(62, 0.9, 0.26, { tipo: 'sawtooth', ate: 110 }); this.varrida(200, 900, 0.8, 0.14); } protecao() { for (const f of [523, 698, 1046]) this.tom(f, 0.7, 0.04, { tipo: 'sine', eco: true }); }
+  vitoria() { if (!this.ctx) return; const t = this.ctx.currentTime; [62, 66, 69, 74, 78].forEach((n, i) => this.tom(nota(n), 0.9, 0.12, { em: t + i * 0.11, eco: true })); this.tom(nota(50), 1.4, 0.16, { em: t + 0.44, tipo: 'sawtooth' }); }
+  /** Voz de cada espécie. que: alerta, ataque, dor, morte, some. v = volume pela distância. */
+  criatura(voz, que, v = 1, forte = false) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, r = 0.92 + Math.random() * 0.16, sobe = que === 'alerta' ? 1.4 : que === 'morte' ? 0.45 : que === 'dor' ? 0.7 : 1.15, dur = { alerta: 0.45, ataque: 0.2, dor: 0.16, morte: 0.6, some: 0.5 }[que] || 0.2;
+    if (voz === 'goblin') { for (let i = 0; i < (que === 'alerta' ? 3 : que === 'morte' ? 2 : 1); i++) this.tom((520 + i * 90) * r, 0.13 + dur * 0.3, 0.09 * v, { tipo: 'sawtooth', em: t + i * 0.11, ate: 520 * r * sobe }); this.sopro(1900 * r, 0.1, 0.07 * v, 'efeitos', 2); }
+    else if (voz === 'osso') { const n = que === 'morte' ? 11 : que === 'alerta' ? 7 : 3; for (let i = 0; i < n; i++) this.tom((900 + Math.random() * 900) * r, 0.045, 0.085 * v, { tipo: 'square', em: t + i * 0.05 + Math.random() * 0.02, ate: 500 }); }
+    else if (voz === 'orc') { this.tom(88 * r, 0.3 + dur, (forte ? 0.32 : 0.24) * v, { tipo: 'sawtooth', ate: 88 * r * (sobe > 1 ? 1.25 : 0.6) }); this.tom(131 * r, 0.25 + dur, 0.12 * v, { tipo: 'square', ate: 70 }); this.sopro(420, 0.3 + dur * 0.6, 0.24 * v, 'efeitos', 0.8); }
+    else if (voz === 'lobo') { if (que === 'alerta') { this.tom(290 * r, 0.5, 0.09 * v, { tipo: 'triangle', ate: 610 * r, eco: true }); this.tom(610 * r, 0.9, 0.09 * v, { tipo: 'triangle', em: t + 0.45, ate: 440 * r, eco: true }); } else { for (let i = 0; i < 4; i++) this.tom((que === 'dor' || que === 'morte' ? 620 - i * 90 : 105 + i * 8) * r, 0.09, 0.13 * v, { tipo: 'sawtooth', em: t + i * 0.05 }); this.sopro(600, 0.25, 0.16 * v, 'efeitos', 1.2); } }
+    else if (voz === 'espectro') { for (const f of [330, 349, 494]) this.tom(f * r, 0.5 + dur, 0.045 * v, { tipo: 'sine', ate: f * r * sobe, eco: true }); this.varrida(700, 1600, 0.5, 0.09 * v); }
+    else { this.tom(66 * r, 0.35 + dur, 0.22 * v, { tipo: 'sawtooth', ate: 66 * sobe }); this.tom(99 * r, 0.3 + dur, 0.1 * v, { tipo: 'square', ate: 99 * sobe, eco: true }); this.sopro(300, 0.35, 0.16 * v, 'efeitos', 0.7); }
+  }
   engrenagem() { if (!this.ctx) return; const t = this.ctx.currentTime; for (let i = 0; i < 6; i++) this.tom(320 + i * 40, 0.04, 0.05, { tipo: 'square', em: t + i * 0.09 }); }
   espada() { this.sopro(3800, 0.28, 0.09, 'efeitos', 3); this.tom(2400, 0.5, 0.025, { tipo: 'sine', ate: 2650 }); }
 

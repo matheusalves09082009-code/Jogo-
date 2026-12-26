@@ -29,6 +29,8 @@ export class Hud {
   }
   usar(txt) { const b = $('#usar'); if (txt === this.uso) return; this.uso = txt; b.hidden = !txt; if (txt) $('span', b).textContent = txt; }
   lugar(nome, sub) { const e = $('#lugar'); $('b', e).textContent = nome; $('span', e).textContent = sub || ''; e.classList.add('on'); clearTimeout(this.tl); this.tl = setTimeout(() => e.classList.remove('on'), 2400); }
-  aviso(txt, ic = 'check') { const p = document.createElement('p'); p.innerHTML = icone(ic); p.append(txt); const c = $('#avisos'); if (c.children.length > 2) c.firstChild.remove(); c.append(p); setTimeout(() => p.classList.add('fim'), 2600); setTimeout(() => p.remove(), 3100); }
+  /** Durante uma prova os avisos esperam, para não cobrir a luta; saem juntos no fim. */
+  soltarAvisos() { this.guardarAvisos = false; const l = this.guardados || []; this.guardados = []; l.forEach((a) => this.aviso(...a)); }
+  aviso(txt, ic = 'check') { if (this.guardarAvisos) { (this.guardados ??= []).push([txt, ic]); return; } const p = document.createElement('p'); p.innerHTML = icone(ic); p.append(txt); const c = $('#avisos'); if (c.children.length > 2) c.firstChild.remove(); c.append(p); setTimeout(() => p.classList.add('fim'), 2600); setTimeout(() => p.remove(), 3100); }
   fala(nome, txt, ultima) { const f = $('#fala'); this.esconder(!!nome); f.hidden = !nome; if (nome) { $('b', f).textContent = nome; $('p', f).textContent = txt; $('.botao', f).textContent = ultima ? 'Até mais' : 'Continuar'; } }
 }

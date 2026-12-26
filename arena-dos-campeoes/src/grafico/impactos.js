@@ -69,9 +69,9 @@ export class Impactos {
     this.pedras = new T.InstancedMesh(new T.DodecahedronGeometry(0.13, 0), new T.MeshStandardMaterial({ color: 0xa99bb8, roughness: 0.95, flatShading: true }), 28); this.pedras.frustumCulled = false; this.pedras.castShadow = true; this.pedras.visible = false; cena.add(this.pedras); this.pd = Array.from({ length: 28 }, () => ({ p: new T.Vector3(0, -50, 0), v: new T.Vector3(), r: new T.Vector3(), e: 0, t: 9 })); this.ip = 0;
     // espada de Aldren
     const mz = (this.mzEspada = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0, side: T.DoubleSide, fog: false })); this.espada = espadaLonga({ metal: mz, pano: mz }, { aco: 0x9a6424, ouro: 0xc85a10, couro: 0xa03c08, gema: 0xffe0a0 }); this.espada.scale.set(7.5, 15, 7.5); this.espada.rotation.order = 'YXZ'; this.espada.visible = false; this.espada.traverse((o) => { o.frustumCulled = false; o.renderOrder = 6; }); cena.add(this.espada); this.te = 9;
-    const setor = () => { const m = new T.Mesh(quad, new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { f: { value: 0 }, arco: { value: 1 }, cor: { value: new T.Color(0xff3a1a) } }, vertexShader: 'varying vec2 u; void main(){ u=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'uniform float f,arco; uniform vec3 cor; varying vec2 u; void main(){ float r=length(u), a=abs(atan(u.x,-u.y)); float b=smoothstep(arco,arco-0.03/max(r,0.2),a)*smoothstep(1.0,0.985,r); float borda=max(smoothstep(0.95,0.985,r),smoothstep(arco-0.05/max(r,0.2),arco,a)); float cheio=step(r,f); gl_FragColor=vec4(cor,b*(0.16+0.3*cheio+0.5*borda)*smoothstep(0.0,0.12,f)); }' })); m.visible = false; m.renderOrder = 2; cena.add(m); return m; };
-    this.setores = [setor(), setor()];
+    const setor = () => { const m = new T.Mesh(quad, new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { f: { value: 0 }, arco: { value: 1 }, lin: { value: 0 }, cor: { value: new T.Color(0xff3a1a) } }, vertexShader: 'varying vec2 u; void main(){ u=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: 'uniform float f,arco,lin; uniform vec3 cor; varying vec2 u; void main(){ if(lin>0.0){ float y=-u.y, w=lin*(1.0-smoothstep(0.86,1.0,y)); float d=abs(u.x)/max(w,0.001); if(d>1.0||y<0.0) discard; float e=smoothstep(0.7,0.95,d), s=step(y,f); float q=smoothstep(0.35,0.5,abs(fract(y*7.0-f*2.0+abs(u.x)*1.4)-0.5)); gl_FragColor=vec4(cor,(0.13+0.27*s+0.5*e+0.14*q)*smoothstep(0.0,0.12,f)*smoothstep(0.0,0.06,y)); return; } float r=length(u), a=abs(atan(u.x,-u.y)); float b=smoothstep(arco,arco-0.03/max(r,0.2),a)*smoothstep(1.0,0.985,r); float borda=max(smoothstep(0.95,0.985,r),smoothstep(arco-0.05/max(r,0.2),arco,a)); float cheio=step(r,f); gl_FragColor=vec4(cor,b*(0.16+0.3*cheio+0.5*borda)*smoothstep(0.0,0.12,f)); }' })); m.visible = false; m.renderOrder = 2; cena.add(m); return m; };
+    this.setores = Array.from({ length: 10 }, setor); this.livres = [2, 3, 4, 5, 6, 7, 8, 9]; // 0 e 1 são do pátio de treino
   }
   chao(p) { return this.mundo.altura(p.x, p.z); }
 
@@ -90,7 +90,10 @@ export class Impactos {
   /** Queda da espada de luz: `cai` segundos até tocar o chão. */
   invocar(p, cai, cam) { this.espada.rotation.set(Math.PI / 2, Math.atan2(cam.x - p.x, cam.z - p.z) + Math.PI / 2, 0); // a face larga fica para a câmera
     this.espada.visible = true; this.te = 0; this.cai = cai; this.pe = this.chao(p); this.espada.position.set(p.x, 40, p.z); }
-  setor(i, p, rumo, raio, arco, f, cor = 0xff3a1a) { const m = this.setores[i], u = m.material.uniforms; m.visible = f > 0; if (!m.visible) return; m.position.set(p.x, this.chao(p) + 0.045, p.z); m.rotation.y = rumo; m.scale.setScalar(raio); u.f.value = f; u.arco.value = arco / 2; u.cor.value.set(cor); }
+  pedirAviso() { return this.livres.pop() ?? -1; }
+  devolverAviso(i) { this.livres.push(i); }
+  /** Área de perigo. Em `linha`, `arco` é a meia largura em metros e `raio` o comprimento. */
+  setor(i, p, rumo, raio, arco, f, cor = 0xff3a1a, linha = false) { const m = this.setores[i], u = m.material.uniforms; m.visible = f > 0; if (!m.visible) return; m.position.set(p.x, this.chao(p) + 0.045, p.z); m.rotation.y = rumo; m.scale.setScalar(raio); u.f.value = f; u.arco.value = arco / 2; u.lin.value = linha ? arco / raio : 0; u.cor.value.set(cor); }
 
   /** h = tempo do herói: o rastro congela junto com ele na pausa do impacto. */
   atualizar(dt, h = dt) {

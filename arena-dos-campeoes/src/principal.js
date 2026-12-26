@@ -15,6 +15,7 @@ import { criarMateriais, aplicarRelevo, relogio } from './grafico/materiais.js';
 import { criarLobby } from './lobby/lobby.js';
 import { RAIO_PRACA } from './lobby/fortaleza.js';
 import { Guerreiro, materiaisPersonagem } from './personagens/guerreiro.js';
+import { relevoPersonagens } from './personagens/superficie.js';
 import { Hud, $ } from './interface/hud.js';
 import { Paineis } from './interface/paineis.js';
 import { Vitrine } from './interface/vitrine.js';
@@ -23,6 +24,7 @@ import { MISSOES } from './dados/missoes.js';
 import { Combate } from './combate/combate.js';
 import { criarTreino } from './combate/treino.js';
 import { Impactos } from './grafico/impactos.js';
+import { Provas } from './combate/provas.js';
 import { HudCombate } from './interface/hudCombate.js';
 import { PATIO } from './lobby/patio.js';
 
@@ -46,7 +48,7 @@ class Jogo {
     this.contato = new T.Mesh(new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tex.mancha, color: 0x0a0618, transparent: true, opacity: 0.6, depthWrite: false })); this.contato.renderOrder = 1; L.cena.add(this.contato);
     this.vitrine = new Vitrine(r, this.mats, new Guerreiro(mp, capa), L.cena.environment, tex);
     this.audio = new Audio(cfg); this.cam = new CameraJogo(1, L.mundo); this.entrada = new Entrada($('#toque'), $('#manche'), cfg); this.hud = new Hud(this); this.paineis = new Paineis(this); this.hud.criarPlacas([...L.locais, PATIO]);
-    this.combate = new Combate(this, new Impactos(L.cena, L.mundo), criarTreino(L, this.mats)); this.hud.combate = new HudCombate(this); this.entrada.clicar = () => this.hud.combate.ant.on && this.combate.pedir('r'); await passo('Armando o pátio de treino');
+    this.combate = new Combate(this, new Impactos(L.cena, L.mundo), criarTreino(L, this.mats)); this.hud.combate = new HudCombate(this); this.provas = new Provas(this, mp, tex); this.entrada.clicar = () => this.hud.combate.ant.on && this.combate.pedir('r'); await passo('Armando o pátio de treino');
     this.res = new ResolucaoDinamica(() => this.redimensionar()); this.heroi.animador.aoPisar = (c) => this.audio.pisada(c, this.naGrama()); L.aoMartelar = (p) => this.audio.martelo(p.distanceTo(this.pos));
     L.coroas.forEach((c) => (c.o.visible = !this.save.d.stats.coroas.includes(c.id)));
     const golpe = (k) => () => !this.fila.length && this.combate.pedir(k);
@@ -68,7 +70,7 @@ class Jogo {
     const c = this.save.d.cfg; document.documentElement.style.setProperty('--e', c.escala); document.body.classList.toggle('canhoto', c.canhoto); $('#fps').hidden = !c.fps; this.audio.volumes(); this.cam.semTremor = !c.tremor; this.save.marcar(); if (!['qualidade', 'tudo'].includes(k)) return;
     this.perfil = c.qualidade === 'auto' ? detectar() : c.qualidade; const q = PERFIS[this.perfil], L = this.lobby, s = L.sol.shadow; this.r.shadowMap.enabled = q.sombra > 0; L.sol.castShadow = q.sombra > 0;
     if (q.sombra) { s.mapSize.set(q.sombra, q.sombra); s.map?.dispose(); s.map = null; s.camera.left = s.camera.bottom = -q.area; s.camera.right = s.camera.top = q.area; s.camera.updateProjectionMatrix(); }
-    L.luzes.quantidade(q.luzes); aplicarRelevo(this.mats, q.relevo); L.part.geometry.setDrawRange(0, Math.floor(L.part.userData.total * q.part)); L.tufos.forEach((t) => (t.count = Math.floor(t.userData.total * q.capim))); L.cena.traverse((o) => { if (o.isMesh && o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
+    L.luzes.quantidade(q.luzes); aplicarRelevo(this.mats, q.relevo); relevoPersonagens(q.relevo); L.part.geometry.setDrawRange(0, Math.floor(L.part.userData.total * q.part)); L.tufos.forEach((t) => (t.count = Math.floor(t.userData.total * q.capim))); L.cena.traverse((o) => { if (o.isMesh && o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
     this.composer?.dispose(); this.composer = null; this.res.f = 1; this.res.espera = 3;
     if (q.brilho) { const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }); this.composer = new EffectComposer(this.r, rt); this.composer.addPass(new RenderPass(L.cena, this.cam.cam)); this.composer.addPass((this.bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.34, 0.55, 0.86))); this.composer.addPass(new OutputPass()); }
     this.redimensionar();
@@ -91,7 +93,7 @@ class Jogo {
   vestir(id) { this.save.d.capa = id; const c = CAPAS.find((x) => x.id === id); this.heroi.trocarCapa(c); this.vitrine.heroi.trocarCapa(c); this.save.gravar(); this.hud.dados(this.save); }
   abrir(id) { if (this.estado !== 'jogo' || this.fila.length) return; if (this.paineis.aberto) this.fechar(); this.entrada.soltar(); this.entrada.ativo = false; this.audio.abrir(); this.vitrine.vel = 0; this.vitrine.alvo = this.vitrine.giro = id === 'mercador' ? Math.PI - 0.55 : 0.35; this.paineis.abrir(id); this.hud.esconder(true); if (this.paineis.vitrine) { this.vitrine.heroi.grupo.rotation.y = this.vitrine.giro; this.vitrine.heroi.capa.reiniciar(); if (id === 'salao') this.vitrine.heroi.tocar('saudacao'); } }
   fechar() { if (!this.paineis.aberto) return; const m = this.paineis.aberto === 'mercador'; this.paineis.fechar(); this.audio.fechar(); this.entrada.ativo = true; this.hud.esconder(false); if (m) this.vitrine.heroi.trocarCapa(CAPAS.find((c) => c.id === this.save.d.capa)); this.save.gravar(); }
-  interagir() { if (this.estado !== 'jogo' || this.paineis.aberto || !this.alvo) return; const a = this.alvo; if (a.dados) { this.npc = a; this.fila = [...a.dados.falas]; this.entrada.soltar(); this.entrada.ativo = false; this.audio.abrir(); this.hud.usar(null); this.hud.fala(a.dados.nome, this.fila[0], this.fila.length === 1); this.registrar('conversas', a.id); } else this.abrir(a.id); }
+  interagir() { if (this.estado !== 'jogo' || this.paineis.aberto || !this.alvo || this.provas.ativa) return; const a = this.alvo; if (a.dados) { this.npc = a; this.fila = [...a.dados.falas]; this.entrada.soltar(); this.entrada.ativo = false; this.audio.abrir(); this.hud.usar(null); this.hud.fala(a.dados.nome, this.fila[0], this.fila.length === 1); this.registrar('conversas', a.id); } else this.abrir(a.id); }
   avancarFala() { this.fila.shift(); this.audio.clique(); if (!this.fila.length) return this.encerrarFala(); this.hud.fala(this.npc.dados.nome, this.fila[0], this.fila.length === 1); }
   encerrarFala() { this.fila = []; this.npc = null; this.hud.fala(null); this.entrada.ativo = true; }
 
@@ -102,7 +104,7 @@ class Jogo {
   moverHeroi(dt, e) {
     const y = this.cam.yaw, c = Math.cos(y), s = Math.sin(y), dx = e.x * c + e.y * s, dz = -e.x * s + e.y * c, m = Math.min(1, Math.hypot(e.x, e.y)), v = this.vel, k = m > 0.01 ? 9 : 12, C = this.combate, trava = C?.mov, guarda = C?.defendendo, VEL_MAX = (C?.at.passo || 5.6) * (guarda ? 0.42 : 1);
     if (trava) v.copy(trava); else { v.x = aproximar(v.x, dx * VEL_MAX, k, dt); v.y = aproximar(v.y, dz * VEL_MAX, k, dt); } if (guarda && C.recuoDef > 0) { C.recuoDef -= dt; v.set(C.kx, C.kz); } let vel = v.length(); if (m < 0.01 && vel < 0.12) { v.set(0, 0); vel = 0; }
-    const p = this.pos, ax = p.x, az = p.z, n = Math.max(1, Math.ceil((vel * dt) / 0.25)); for (let i = 0; i < n; i++) { p.x += (v.x * dt) / n; p.z += (v.y * dt) / n; this.lobby.mundo.resolver(p, RAIO); }
+    const p = this.pos, ax = p.x, az = p.z, n = Math.max(1, Math.ceil((vel * dt) / 0.25)); for (let i = 0; i < n; i++) { p.x += (v.x * dt) / n; p.z += (v.y * dt) / n; this.lobby.mundo.resolver(p, RAIO); this.provas?.conter(p, RAIO); }
     const alt = this.lobby.mundo.altura(p.x, p.z); p.y = Math.abs(alt - p.y) > 1.2 ? alt : aproximar(p.y, alt, 20, dt);
     const real = dt > 0 ? Math.hypot(p.x - ax, p.z - az) / dt : 0; let gira = 0;
     const mira = C?.rumoAlvo ?? null; if (mira !== null) this.rumo += difAngulo(this.rumo, mira) * (1 - Math.exp(-(trava ? 24 : 12) * dt)); else if (vel > 0.15 && !trava) { const d = difAngulo(this.rumo, Math.atan2(v.x, v.y)), g = d * (1 - Math.exp(-11 * dt)); this.rumo += g; gira = dt > 0 ? g / dt : 0; }
@@ -115,7 +117,7 @@ class Jogo {
     this.contato.position.set(p.x, alt + 0.03, p.z);
   }
   explorar(dt) {
-    const p = this.pos, L = this.lobby, s = this.save.d.stats; this.noPatio = Math.hypot(p.x - PATIO.p.x, p.z - PATIO.p.z); s.segundos += dt; const m0 = Math.floor(s.metros / 10); s.metros += this.andou * dt; if (Math.floor(s.metros / 10) !== m0) this.progresso();
+    const p = this.pos, L = this.lobby, s = this.save.d.stats; this.noPatio = Math.hypot(p.x - PATIO.p.x, p.z - PATIO.p.z); s.segundos += dt; const m0 = Math.floor(s.metros / 10); s.metros += this.andou * dt; if (Math.floor(s.metros / 10) !== m0) this.progresso(); if (this.provas.ativa) { this.alvo = null; return; }
     let melhor = null, md = 9; for (const l of L.locais) { const d = Math.hypot(l.ponto.x - p.x, l.ponto.z - p.z); if (d < 2.7 && d < md) { melhor = l; md = d; } if (d < 4.2 && this.aqui !== l.id) { this.aqui = l.id; this.registrar('locais', l.id); this.hud.lugar(l.nome, l.sub); } }
     if (Math.hypot(PATIO.ponto.x - p.x, PATIO.ponto.z - p.z) < 1.5) { melhor = PATIO; md = 1.5; } if (this.noPatio < PATIO.raio && this.aqui !== 'treino') { this.aqui = 'treino'; this.hud.lugar(PATIO.nome, PATIO.sub); if (!s.treino) { s.treino = true; this.save.marcar(); this.hud.aviso(matchMedia('(pointer: coarse)').matches ? 'Botão dourado ataca. O quadro ensina os combos.' : 'J ataca, K é o golpe pesado. O quadro ensina o resto.', 'espadas'); } }
     for (const n of L.npcs) { const g = n.grupo.position, d = Math.hypot(g.x - p.x, g.z - p.z) - 0.4; if (d < 2.2 && d < md) { melhor = n; md = d; } }
@@ -130,10 +132,10 @@ class Jogo {
   quadro(agora) {
     if (this.estado === 'perdido') return; const bruto = (agora - this.ultimo) / 1000; this.ultimo = agora; const dt = limitar(bruto, 0, 0.05); this.t += dt; relogio.value = this.t; const retrato = this.a > this.l, r = this.r; r.info.reset(); this.res.quadro(bruto); this.save.tique(dt);
     if (this.paineis.vitrine) { this.vitrine.desenhar(dt, this.l, this.a, retrato); return; }
-    const e = this.entrada.ler();
+    const e = this.entrada.ler(), parado = this.provas.ativa && !!this.paineis.aberto; // abrir as configurações pausa a luta
     if (this.estado === 'titulo') { this.cam.cinema(dt, retrato); this.moverHeroi(dt, { x: 0, y: 0 }); }
-    else { if (e.dx || e.dy) this.cam.girar(e.dx, e.dy); if (e.zoom !== 1) this.cam.aproximarZoom(e.zoom); const ent = this.entrada.ativo ? e : { x: 0, y: 0 }, C = this.combate, dh = C.passo(dt, ent, this.entrada.ativo && this.entrada.defesa); this.moverHeroi(dh, ent); C.depois(dt, dh); if (this.entrada.ativo) this.explorar(dt); this.cam.atualizar(dt, this.pos, this.rumo, C.lutando && C.alvoAtual ? 0 : this.andou, retrato, !!this.npc); this.hud.atualizarPlacas(this.cam.cam, this.pos, this.l, this.a, this.vistos()); const v = this.cam.perto > 1.1; this.heroi.grupo.visible = this.heroi.malhaCapa.visible = v; }
-    if (this.estado === 'jogo') this.hud.combate.atualizar(dt, this.cam.cam, this.l, this.a, this.noPatio < PATIO.raio + 1.5);
+    else if (!parado) { if (e.dx || e.dy) this.cam.girar(e.dx, e.dy); if (e.zoom !== 1) this.cam.aproximarZoom(e.zoom); const ent = this.entrada.ativo ? e : { x: 0, y: 0 }, C = this.combate, dh = C.passo(dt, ent, this.entrada.ativo && this.entrada.defesa); this.moverHeroi(dh, ent); C.depois(dt, dh); this.provas.atualizar(dt); if (this.entrada.ativo) this.explorar(dt); this.cam.atualizar(dt, this.pos, this.rumo, C.lutando && C.alvoAtual ? 0 : this.andou, retrato, !!this.npc); this.hud.atualizarPlacas(this.cam.cam, this.pos, this.l, this.a, this.vistos()); const v = this.cam.perto > 1.1; this.heroi.grupo.visible = this.heroi.malhaCapa.visible = v; }
+    if (this.estado === 'jogo') this.hud.combate.atualizar(dt, this.cam.cam, this.l, this.a, this.noPatio < PATIO.raio + 1.5 || this.provas.ativa);
     this.lobby.atualizar(dt, this.t, this.pos, this.cam.cam.position);
     this.composer ? this.composer.render(dt) : r.render(this.lobby.cena, this.cam.cam);
     if (this.save.d.cfg.fps && (this.tf = (this.tf || 0) - dt) < 0) { this.tf = 0.5; $('#fps').textContent = `${Math.round(this.res.fps)} qps, ${r.info.render.calls} desenhos, ${Math.round(r.info.render.triangles / 1000)} mil triângulos`; }

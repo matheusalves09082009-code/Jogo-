@@ -129,11 +129,11 @@ const PERNAS = /coxa|canela|^pe[ED]/;
 export class Animador {
   constructor(h, estilo, op = {}) {
     this.h = h; this.estilo = ESTILOS[estilo]; this.t = op.t || 0; this.fase = 0; this.vel = 0;
-    this.gesto = null; this.pg = 0; this.ocio = 0; this.ocioso = op.ocioso || []; this.olhar = [0, 0]; this.incl = 0; this.escala = op.escala || 1;
+    this.gesto = null; this.pg = 0; this.ocio = 0; this.ocioso = op.ocioso || []; this.olhar = [0, 0]; this.incl = 0; this.escala = (op.escala || 1) * (h.prop?.perna || 1);
     this.base = this.h.ossos.quadril.position.y; this.aoPisar = null; this.atual = {};
     for (const n of NOMES) this.atual[n] = new T.Quaternion();
     this.pesos = { andar: 0, correr: 0 };
-    this.ik = new Solucionador(); this.golpe = null; this.tg = 0; this.troca = null; this.defesa = 0; this.torcao = 0;
+    this.ik = new Solucionador(h.prop); this.kp = h.prop?.perna || 1; this.golpe = null; this.tg = 0; this.troca = null; this.defesa = 0; this.torcao = 0;
   }
   /** Inicia um golpe resolvido por cinemática, emendando com a pose que está na tela. */
   golpear(g, entrada = 0.07) { this.fotografar(entrada); this.golpe = g; this.tg = 0; this.gesto = null; this.ocio = 0; }
@@ -206,7 +206,7 @@ export class Animador {
     gira('cabeca', this.olhar[1] * 0.6, this.olhar[0] * 0.55, 0); gira('pescoco', this.olhar[1] * 0.3, this.olhar[0] * 0.25, 0); gira('peito', 0, this.olhar[0] * 0.12, 0);
     this.incl = aproximar(this.incl, op.incl || 0, 8, dt); gira('quadril', 0, this.torcao, this.incl); gira('coluna', 0, -this.torcao, 0); gira('coluna', 0, 0, this.incl * 0.5);
     this.alt = this.alt === undefined ? alt : aproximar(this.alt, alt, 26, dt);
-    this.h.ossos.quadril.position.y = this.base + this.alt - this.defesa * 0.02;
+    this.h.ossos.quadril.position.y = this.base + this.alt * this.kp - this.defesa * 0.02;
     this.combinar(dt);
   }
 }

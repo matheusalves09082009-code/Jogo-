@@ -2,46 +2,37 @@
 import * as T from 'three';
 import { loft, tubo, bloco, recorte, deformar } from '../grafico/geometria.js';
 import { A, M, emblemaGeo } from './partes.js';
+import { Superficie } from './superficie.js';
 
-/** Junta peças coloridas em uma malha por material. */
+/** Junta peças coloridas em uma malha. Com `mats.unico` usa o material dos personagens; sem ele, uma malha por tipo. */
 export class Peca {
-  constructor() { this.m = new Map(); }
-  add(mat, geo, cor, m) {
-    if (m) geo.applyMatrix4(m);
-    const g = geo.index ? geo.toNonIndexed() : geo; g.computeVertexNormals();
-    const P = g.attributes.position, N = g.attributes.normal, c = new T.Color(cor);
-    if (!this.m.has(mat)) this.m.set(mat, { p: [], n: [], c: [] });
-    const o = this.m.get(mat);
-    for (let i = 0; i < P.count; i++) { o.p.push(P.getX(i), P.getY(i), P.getZ(i)); o.n.push(N.getX(i), N.getY(i), N.getZ(i)); o.c.push(c.r, c.g, c.b); }
-    return this;
-  }
+  constructor() { this.l = []; }
+  add(tipo, geo, cor, m) { if (m) geo.applyMatrix4(m); this.l.push([tipo, geo.index ? geo.toNonIndexed() : geo, new T.Color(cor)]); return this; }
   construir(mats) {
-    const g = new T.Group();
-    for (const [k, o] of this.m) {
-      const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(o.p, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(o.n, 3)); b.setAttribute('color', new T.Float32BufferAttribute(o.c, 3));
-      g.add(new T.Mesh(b, mats[k]));
-    }
+    const g = new T.Group(); if (mats.unico) { const s = new Superficie(); for (const [t, b, c] of this.l) s.por(t, b.attributes.position.array, () => c); g.add(new T.Mesh(s.geometria({ cel: 0.022, forca: 0.5 }), mats.unico)); return g; }
+    const m = new Map(); for (const [t, b, c] of this.l) { if (!m.has(t)) m.set(t, { p: [], c: [] }); const o = m.get(t), P = b.attributes.position.array; for (let i = 0; i < P.length; i += 3) { o.p.push(P[i], P[i + 1], P[i + 2]); o.c.push(c.r, c.g, c.b); } }
+    for (const [t, o] of m) { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(o.p, 3)); b.setAttribute('color', new T.Float32BufferAttribute(o.c, 3)); b.computeVertexNormals(); g.add(new T.Mesh(b, mats[t] || mats.pano)); }
     return g;
   }
 }
 
-export function espadaLonga(mats, { aco = 0xd5dcea, ouro = 0xe0a63f, couro = 0x4a1d1a, gema = 0xd01f2f, compr = 0.98 } = {}) {
-  const p = new Peca(), dz = M(0, 0, 0, Math.PI / 2, 0, 0).multiply(M(0, 0, 0, 0, Math.PI / 2, 0)); // y vira z, largura fica em y
-  const L = compr, y0 = 0.075;
-  p.add('metal', loft([A(y0, 0.034, 0.009), A(y0 + 0.05, 0.031, 0.009), A(y0 + L * 0.5, 0.029, 0.008), A(y0 + L * 0.84, 0.027, 0.006), A(y0 + L, 0.001, 0.001)], { lados: 4 }), aco, dz);
-  p.add('metal', loft([A(y0, 0.011, 0.0115), A(y0 + L * 0.6, 0.008, 0.0095), A(y0 + L * 0.64, 0.001, 0.007)], { lados: 4 }), 0x5d677c, dz); // sulco
-  p.add('metal', tubo([[-0.135, y0 + 0.03, 0], [-0.075, y0 + 0.002, 0], [0, y0 - 0.008, 0], [0.075, y0 + 0.002, 0], [0.135, y0 + 0.03, 0]], [0.008, 0.013, 0.018, 0.013, 0.008], 6), ouro, dz);
-  p.add('metal', bloco(0.055, 0.045, 0.034, 0.01), ouro, dz.clone().multiply(M(0, y0, 0)));
-  p.add('metal', new T.OctahedronGeometry(0.016), gema, dz.clone().multiply(M(0, y0 + 0.004, 0.018, 0, 0, 0, [1, 1.3, 0.5])));
-  p.add('metal', new T.OctahedronGeometry(0.016), gema, dz.clone().multiply(M(0, y0 + 0.004, -0.018, 0, 0, 0, [1, 1.3, 0.5])));
-  p.add('pano', loft([-0.115, -0.085, -0.05, -0.015, 0.02, 0.06].map((y, i) => A(y, i % 2 ? 0.0155 : 0.0135)), { lados: 8 }), couro, dz);
-  for (let i = 0; i < 5; i++) p.add('metal', loft([A(-0.1 + i * 0.034, 0.0165), A(-0.095 + i * 0.034, 0.0165)], { lados: 8 }), 0x8d6a2c, dz);
-  p.add('metal', loft([A(-0.165, 0.008), A(-0.155, 0.022), A(-0.138, 0.026), A(-0.122, 0.018)], { lados: 8 }), ouro, dz);
+/** Espada longa de lâmina larga. y vira z (comprimento) e a largura fica em y. */
+export function espadaLonga(mats, { aco = 0xc2cbdd, ouro = 0xd9983a, couro = 0x4a1d1a, gema = 0xd01f2f, compr = 0.98, larg = 1.5 } = {}) {
+  const p = new Peca(), dz = M(0, 0, 0, Math.PI / 2, 0, 0).multiply(M(0, 0, 0, 0, Math.PI / 2, 0)), L = compr, y0 = 0.075, w = larg;
+  // corpo da lâmina com ricasso, fio alargando e ponta em bisel
+  p.add('metal', loft([A(y0, 0.026 * w, 0.01), A(y0 + 0.06, 0.026 * w, 0.01), A(y0 + 0.085, 0.034 * w, 0.0085), A(y0 + 0.13, 0.031 * w, 0.0085), A(y0 + L * 0.6, 0.0325 * w, 0.0075), A(y0 + L * 0.82, 0.03 * w, 0.006), A(y0 + L, 0.001, 0.001)], { lados: 4 }), aco, dz);
+  p.add('metal', loft([A(y0 + 0.02, 0.011 * w, 0.012), A(y0 + L * 0.58, 0.008 * w, 0.0092), A(y0 + L * 0.66, 0.001, 0.007)], { lados: 4 }), 0x3c4358, dz);
+  // guarda em asas
+  p.add('metal', tubo([[-0.165, y0 + 0.05, 0], [-0.12, y0 + 0.008, 0], [-0.06, y0 - 0.006, 0], [0, y0 - 0.01, 0], [0.06, y0 - 0.006, 0], [0.12, y0 + 0.008, 0], [0.165, y0 + 0.05, 0]], [0.003, 0.013, 0.017, 0.023, 0.017, 0.013, 0.003], 6, 0.8), ouro, dz);
+  p.add('metal', loft([A(y0 - 0.03, 0.02, 0.016), A(y0, 0.036, 0.022), A(y0 + 0.03, 0.03, 0.017), A(y0 + 0.062, 0.004, 0.011)], { lados: 6 }), ouro, dz);
+  for (const s of [1, -1]) p.add('metal', new T.OctahedronGeometry(0.017), gema, dz.clone().multiply(M(0, y0 + 0.004, s * 0.021, 0, 0, 0, [1, 1.35, 0.5])));
+  p.add('couro', loft([-0.115, -0.09, -0.06, -0.03, 0.0, 0.03, 0.06].map((y, i) => A(y, i % 2 ? 0.0168 : 0.0145)), { lados: 8 }), couro, dz);
+  p.add('metal', loft([A(-0.17, 0.006), A(-0.158, 0.024), A(-0.14, 0.029), A(-0.12, 0.018)], { lados: 8 }), ouro, dz);
   return p.construir(mats);
 }
 
 const HEATER = [[-0.25, 0.33], [-0.12, 0.345], [0, 0.375], [0.12, 0.345], [0.25, 0.33], [0.262, 0.1], [0.235, -0.1], [0.165, -0.27], [0, -0.43], [-0.165, -0.27], [-0.235, -0.1], [-0.262, 0.1]];
-export function escudo(mats, { campo = 0x9c1822, aro = 0xaab4c8, ouro = 0xe0a63f, emblema = 'lobo' } = {}) {
+export function escudo(mats, { campo = 0x8c1420, aro = 0x77829c, ouro = 0xd9983a, emblema = 'lobo' } = {}) {
   const p = new Peca(), curva = (g) => deformar(g, (v) => { v.z -= v.x * v.x * 1.15 + v.y * v.y * 0.1; });
   const esc = (k) => HEATER.map(([x, y]) => [x * k, (y + 0.02) * k - 0.02]);
   // subdivide a largura para a peça realmente curvar
@@ -57,7 +48,7 @@ export function escudo(mats, { campo = 0x9c1822, aro = 0xaab4c8, ouro = 0xe0a63f
   p.add('metal', placa(1, 0.022, -0.012), aro); p.add('metal', placa(0.925, 0.012, 0.0125), ouro); p.add('pano', placa(0.895, 0.014, 0.0135), campo);
   emblemaGeo(emblema, 0.3, 0.012).forEach((g) => p.add('metal', curva(deformar(g, (v) => { v.y += 0.03; v.z += 0.04; })), 0xe6ebf5));
   [[-0.215, 0.29], [0.215, 0.29], [-0.225, 0.08], [0.225, 0.08], [-0.17, -0.2], [0.17, -0.2], [0, -0.385], [0, 0.335]].forEach(([x, y]) => p.add('metal', new T.IcosahedronGeometry(0.013, 0), ouro, M(x, y, 0.014 - x * x * 1.15 - y * y * 0.1)));
-  p.add('pano', bloco(0.05, 0.03, 0.03, 0.006), 0x3a2118, M(0, 0.02, -0.03)); 
+  p.add('couro', bloco(0.05, 0.03, 0.03, 0.006), 0x3a2118, M(0, 0.02, -0.03)); 
   return p.construir(mats);
 }
 

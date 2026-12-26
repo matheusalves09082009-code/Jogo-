@@ -27,7 +27,7 @@ export class Combate {
   passo(dt, e, defesa) {
     this.lentidao = Math.max(0, this.lentidao - dt); this.tempo = aproximar(this.tempo, this.lentidao > 0 ? 0.3 : 1, 14, dt); let h = dt * this.tempo; if (this.pausa > 0) { this.pausa -= dt; h *= 0.05; }
     const A = this.at; for (const k of ['quente', 'invul', 'contra', 'graca', 'recarga']) this[k] = Math.max(0, this[k] - h); this.semDano += h; this.semGasto += h; this.soltouDef += h;
-    if (this.semGasto > 0.6) this.folego = Math.min(A.folego, this.folego + (this.defendendo ? 11 : 30) * h); if (this.semDano > 5 && this.vivo) this.vida = Math.min(A.vida, this.vida + A.vida * 0.09 * h);
+    if (this.semGasto > 0.6) this.folego = Math.min(A.folego, this.folego + (this.defendendo ? 11 : 30) * h); if (this.semDano > 5 && this.vivo) this.vida = Math.min(A.vida, this.vida + A.vida * (this.j.provas?.ativa ? 0.004 : 0.09) * h);
     if (this.combo && (this.comboT -= h) <= 0) { this.combo = 0; this.comboDano = 0; } if (this.fila && this.estado !== 'golpe' && (this.fila.t -= dt) <= 0) this.fila = null; // durante um golpe o comando espera a hora de encadear
     // direção pedida, no mundo
     const y = this.j.cam.yaw, c = Math.cos(y), s = Math.sin(y); this.dx = e.x * c + e.y * s; this.dz = -e.x * s + e.y * c; this.forca = Math.min(1, Math.hypot(e.x, e.y)); this.rumoPedido = this.forca > 0.25 ? Math.atan2(this.dx, this.dz) : null;
@@ -93,15 +93,17 @@ export class Combate {
     }
   }
   acertar(g, a, x, z) {
-    const sorte = !g.critico && Math.random() < 0.1, dano = Math.round(this.at.poder * g.dano * (0.93 + Math.random() * 0.14) * (sorte ? 1.5 : 1)), r = a.receber({ dano, dir: { x, z }, empurra: g.empurra, quebra: g.quebra, atordoa: g.atordoa, lado: LADO[g.id] || 0 }); if (!r) return;
+    const sorte = !g.critico && Math.random() < 0.1, dano = Math.round(this.at.poder * g.dano * (0.93 + Math.random() * 0.14) * (sorte ? 1.5 : 1)), r = a.receber({ dano, dir: { x, z }, empurra: g.empurra, quebra: g.quebra, atordoa: g.atordoa, lado: LADO[g.id] || 0 }); if (!r) return; if (r.bloqueou) return this.travar(a, x, z);
     const J = this.j, forte = g.quebra || g.critico; a.centro(_c); _c.x -= x * a.raio * 0.9; _c.z -= z * a.raio * 0.9; _c.y += (Math.random() - 0.5) * 0.25; const lado = LADO[g.id] || 0; _z.set(x - z * lado * -0.8, 0, z + x * lado * -0.8);
-    if (r.metal) this.fx.faiscas(_c, _z, { n: forte ? 22 : 13, forca: forte ? 7 : 5, brilho: forte ? 1.5 : 1 }); else { this.fx.lascas(_c, _z, [0xf0cf86, 0xd9ab60, 0xb98a48], { n: forte ? 20 : 11, forca: forte ? 4.6 : 3.3 }); this.fx.faiscas(_c, _z, { n: 5, cor: 0xffe0a0, forca: 3.4, tam: 0.055, brilho: forte ? 1.3 : 0.85 }); }
-    if (r.morreu) { this.fx.poeira(a.pos, { n: 10, r: 0.5, tam: 1 }); this.fx.lascas(_c, _z, r.metal ? [0x8a92a6, 0xc58f62] : [0xf0cf86, 0xd9ab60], { n: 16, forca: 5 }); }
+    if (r.metal) this.fx.faiscas(_c, _z, { n: forte ? 22 : 13, forca: forte ? 7 : 5, brilho: forte ? 1.5 : 1 }); else { this.fx.lascas(_c, _z, r.cores || [0xf0cf86, 0xd9ab60, 0xb98a48], { n: forte ? 20 : 11, forca: forte ? 4.6 : 3.3 }); this.fx.faiscas(_c, _z, { n: 5, cor: 0xffe0a0, forca: 3.4, tam: 0.055, brilho: forte ? 1.3 : 0.85 }); }
+    if (r.morreu) { this.fx.poeira(a.pos, { n: 10, r: 0.5, tam: 1 }); this.fx.lascas(_c, _z, r.cores || (r.metal ? [0x8a92a6, 0xc58f62] : [0xf0cf86, 0xd9ab60]), { n: 16, forca: 5 }); }
     J.audio.acerto(r.metal, forte ? 1 : 0.6); if (g.id === 'escudo') J.audio.escudo(1.6); const ps = g.pausa * (r.morreu ? 1.5 : 1); if (!g.onda || this.feridos.size === 1) this.pausa = Math.max(this.pausa, ps); a.pausa = ps; J.cam.tremer((g.tremor || 0.05) * (r.morreu ? 1.3 : 1));
     this.combo++; this.comboT = 2.4; this.comboDano += r.dano; if (this.estado !== 'golpe' || (g.id !== 'juizo' && g.id !== 'impacto')) this.furia = Math.min(100, this.furia + (g.furia || 5)); J.hud.combate.numero(a.centro(_a), r.dano, sorte || g.critico ? 'critico' : forte ? 'forte' : ''); J.vibrar(forte ? 28 : 12);
-    const d = J.save.d.stats; if (this.combo > d.maiorCombo) { d.maiorCombo = this.combo; J.save.marcar(); } if (g.id === 'contra') { d.contras++; J.progresso(); } if (r.morreu) { d.derrubados++; J.progresso(); }
+    const d = J.save.d.stats; if (this.combo > d.maiorCombo) { d.maiorCombo = this.combo; J.save.marcar(); } if (g.id === 'contra') { d.contras++; J.progresso(); } if (r.morreu && !a.inimigo) { d.derrubados++; J.progresso(); }
     const cb = COMBOS.find((c) => c.seq.length === this.seq.length && c.seq.every((s, i) => s === this.seq[i])); if (cb && this.anunciado !== this.seq) { this.anunciado = this.seq; J.hud.combate.titulo(cb.nome, 'combo'); J.registrar('combos', cb.id); }
   }
+  /** O alvo aparou com a arma: sem dano, com faíscas e um tranco. */
+  travar(a, x, z) { a.centro(_c); _c.x -= x * a.raio * 1.4; _c.z -= z * a.raio * 1.4; this.fx.faiscas(_c, _z.set(-x, 0, -z), { n: 16, cor: 0xd8b0ff, forca: 5.5, brilho: 1.2 }); this.j.audio.bloqueio(); this.j.cam.tremer(0.12); this.pausa = Math.max(this.pausa, 0.07); a.pausa = 0.05; this.j.hud.combate.numero(a.centro(_a), 'Bloqueou', 'bloqueio'); this.j.vibrar(14); }
   /** Golpes de área que batem no chão. */
   explodir(g) {
     const u = g.id === 'juizo', o = (this.centroOnda ??= new T.Vector3()); if (u) this.foco(g, o); else { this.j.heroi.lamina(_a, _b); o.set(_b.x, this.j.pos.y, _b.z); }
@@ -129,7 +131,7 @@ export class Combate {
   depois(dt, h) {
     const g = this.g; if (this.estado === 'golpe' && g.rastro && this.t > g.rastro[0] && this.t < g.rastro[1] && this.pausa <= 0) { this.j.heroi.lamina(_a, _b); this.fx.rastro.ponto(_a, _b); }
     if (this.estado === 'golpe' && g.chao && this.marcou !== 2 && this.t > g.janela[1]) { this.marcou = 2; this.j.heroi.lamina(_a, _b); _b.y = this.j.pos.y; this.fx.poeira(_b, { n: 9, r: 0.3, forca: 2.4, tam: 0.9 }); this.fx.rachar(_b, 1.5, 2); this.fx.estilhacar(_b, 6, 0.3, 3.2); this.j.audio.baque(); this.j.cam.tremer(0.18); }
-    const x = { heroi: this.j.pos, vivo: this.vivo, mundo: this.j.lobby.mundo, fx: this.fx, audio: this.j.audio, ferir: (d, q, o) => this.ferir(d, q, o), impacto: (p) => { this.fx.onda(p, 2.4, 0.4, 0xff9a50); this.fx.poeira(p, { n: 10, r: 0.4, forca: 3, tam: 1 }); this.fx.estilhacar(p, 5, 0.4, 3.4); this.j.audio.baque(); this.j.cam.tremer(0.25); } }, v = dt * this.tempo;
-    const c = this.j.cam.cam.position; for (const a of this.alvos) { a.atualizar(v, x); a.grupo.visible = Math.hypot(c.x - a.pos.x, c.z - a.pos.z) > a.raio + 1.35 || c.y > a.pos.y + a.altura + 1; } this.fx.atualizar(v, h);
+    const x = { heroi: this.j.pos, vivo: this.vivo, mundo: this.j.lobby.mundo, fx: this.fx, audio: this.j.audio, ferir: (d, q, o) => this.ferir(d, q, o), impacto: (p) => { this.fx.onda(p, 2.4, 0.4, 0xff9a50); this.fx.poeira(p, { n: 10, r: 0.4, forca: 3, tam: 1 }); this.fx.estilhacar(p, 5, 0.4, 3.4); this.j.audio.baque(); this.j.cam.tremer(0.25); } }, v = dt * this.tempo; this.j.provas?.bando.atualizar(v, x);
+    const c = this.j.cam.cam.position; for (const a of this.alvos) { a.atualizar(v, x); if (a.oculto) continue; a.grupo.visible = Math.hypot(c.x - a.pos.x, c.z - a.pos.z) > a.raio + (a.inimigo ? 0.7 : 1.35) || c.y > a.pos.y + a.altura + 1; } this.fx.atualizar(v, h);
   }
 }

@@ -2,11 +2,10 @@
 // braços e pernas são resolvidos a cada quadro. Assim o fio da espada segue um arco limpo e os pés ficam no chão.
 import * as T from 'three';
 import { RAD, limitar } from '../nucleo/util.js';
-import { OSSOS } from './esqueleto.js';
+import { OSSOS, posOsso } from './esqueleto.js';
 
-const PAI = Object.fromEntries(OSSOS.map(([n, p]) => [n, p])), POS = Object.fromEntries(OSSOS.map(([n, , ...p]) => [n, new T.Vector3(...p)]));
-const LOCAL = Object.fromEntries(OSSOS.map(([n, p]) => [n, p ? POS[n].clone().sub(POS[p]) : POS[n].clone()]));
-const BRACO = 0.28, ANTEB = 0.255, COXA = 0.425, CANELA = 0.415, PERNA = COXA + CANELA - 0.004;
+const PAI = Object.fromEntries(OSSOS.map(([n, p]) => [n, p]));
+const locais = (pos) => Object.fromEntries(OSSOS.map(([n, p]) => { const a = pos(n), b = p ? pos(p) : [0, 0, 0]; return [n, new T.Vector3(a[0] - b[0], a[1] - b[1], a[2] - b[2])]; })), LOCAL0 = locais(posOsso);
 
 // Canais de uma chave. Ângulos em graus; posições em metros no espaço do personagem (olha para +z, direita = -x).
 //  q/qr quadril (deslocamento/giro)  c coluna  p peito  n pescoço  h cabeça
@@ -43,15 +42,19 @@ const _e = new T.Euler(), _m = new T.Matrix4(), _u = new T.Vector3(), _v = new T
 const base = (y, z, q) => { _x.crossVectors(y, z).normalize(); _z.crossVectors(_x, y).normalize(); return q.setFromRotationMatrix(_m.makeBasis(_x, y, _z)); };
 
 export class Solucionador {
-  constructor() { this.q = {}; this.gq = {}; this.gp = {}; for (const [n] of OSSOS) { this.q[n] = new T.Quaternion(); this.gq[n] = new T.Quaternion(); this.gp[n] = new T.Vector3(); } this.quadril = new T.Vector3(); this.salto = 0; this.gira = 0; }
+  /** prop: proporções do corpo. As chaves são escritas no tamanho do herói e esticadas para o corpo de cada um. */
+  constructor(prop) {
+    this.L = prop ? locais((n) => prop.pos[n]) : LOCAL0; const L = this.L, p = prop || { perna: 1, pe: 1 }; this.lb = -L.antebracoD.y; this.la = -L.maoD.y; this.lc = -L.canelaD.y; this.lp = -L.peD.y; this.perna = this.lc + this.lp - 0.004; this.k = p.perna; this.kp = p.pe; this.quad = L.quadril.y; const o = this.quad + L.coluna.y + L.peito.y + L.claviculaD.y; this.kb = (this.lb + this.la) / 0.535; this.my = (y) => o + (y - 1.47) * (y > 1.47 ? this.kb : (o / 1.47)); this.kx = (Math.abs(L.claviculaD.x + L.bracoD.x) / 0.245) * 0.5 + this.kb * 0.5;
+    this.q = {}; this.gq = {}; this.gp = {}; for (const [n] of OSSOS) { this.q[n] = new T.Quaternion(); this.gq[n] = new T.Quaternion(); this.gp[n] = new T.Vector3(); } this.quadril = new T.Vector3(); this.salto = 0; this.gira = 0;
+  }
   /** Encadeia um osso cujo giro local já está em `q`. */
-  propaga(n) { const p = PAI[n]; if (!p) { this.gp[n].copy(this.quadril); this.gq[n].copy(this.q[n]); return; } this.gp[n].copy(LOCAL[n]).applyQuaternion(this.gq[p]).add(this.gp[p]); this.gq[n].multiplyQuaternions(this.gq[p], this.q[n]); }
+  propaga(n) { const p = PAI[n]; if (!p) { this.gp[n].copy(this.quadril); this.gq[n].copy(this.q[n]); return; } this.gp[n].copy(this.L[n]).applyQuaternion(this.gq[p]).add(this.gp[p]); this.gq[n].multiplyQuaternions(this.gq[p], this.q[n]); }
   euler(n, r) { this.q[n].setFromEuler(_e.set(r[0] * RAD, r[1] * RAD, r[2] * RAD)); this.propaga(n); }
   /** Grava o giro global desejado e deduz o local. */
-  global(n, q) { const p = PAI[n]; this.gp[n].copy(LOCAL[n]).applyQuaternion(this.gq[p]).add(this.gp[p]); this.gq[n].copy(q); this.q[n].copy(this.gq[p]).invert().multiply(q); }
+  global(n, q) { const p = PAI[n]; this.gp[n].copy(this.L[n]).applyQuaternion(this.gq[p]).add(this.gp[p]); this.gq[n].copy(q); this.q[n].copy(this.gq[p]).invert().multiply(q); }
   /** Dois ossos até o alvo. `lado` = 1 dobra como joelho, -1 como cotovelo. */
   membro(a, b, L1, L2, alvo, polo, lado) {
-    const p = PAI[a], S = this.gp[a].copy(LOCAL[a]).applyQuaternion(this.gq[p]).add(this.gp[p]);
+    const p = PAI[a], S = this.gp[a].copy(this.L[a]).applyQuaternion(this.gq[p]).add(this.gp[p]);
     _u.copy(alvo).sub(S); const d = limitar(_u.length(), Math.abs(L1 - L2) + 0.02, L1 + L2 - 0.002); _u.normalize();
     const c = limitar((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1), s = Math.sqrt(1 - c * c); _v.copy(polo).addScaledVector(_u, -polo.dot(_u)).normalize();
     _w.copy(_u).multiplyScalar(L1 * c).addScaledVector(_v, L1 * s); // cotovelo ou joelho, a partir da raiz
@@ -61,21 +64,21 @@ export class Solucionador {
   }
   avaliar(k, t) {
     const o = amostrar(k, t), P = this.gp;
-    this.quadril.set(o.q[0], 0.98 + o.q[1], o.q[2]); this.euler('quadril', o.qr);
+    const K = this.k, S = this.kp; this.quadril.set(o.q[0] * K, this.quad + o.q[1] * K, o.q[2] * K); this.euler('quadril', o.qr);
     // pés primeiro: se a perna não alcança, o quadril desce
-    const pes = [['E', o.pe], ['D', o.pd]].map(([s, f]) => { const g = f[2] * RAD, p = f[4] * RAD, dz = 0.15 - 0.15 * Math.cos(p) + 0.1 * Math.sin(p) - 0.02; return { s, g, p, alvo: new T.Vector3(f[0] + Math.sin(g) * dz, f[3] + 0.1 * Math.cos(p) + 0.15 * Math.sin(p), f[1] + Math.cos(g) * dz) }; });
-    let desce = 0; for (const f of pes) { _w.copy(LOCAL['coxa' + f.s]).applyQuaternion(this.gq.quadril).add(this.quadril); const h = Math.hypot(_w.x - f.alvo.x, _w.z - f.alvo.z); desce = Math.max(desce, _w.y - f.alvo.y - Math.sqrt(Math.max(0.01, PERNA * PERNA - h * h))); }
+    const pes = [['E', o.pe], ['D', o.pd]].map(([s, f]) => { const g = f[2] * RAD, p = f[4] * RAD, dz = (0.15 - 0.15 * Math.cos(p) + 0.1 * Math.sin(p) - 0.02) * S; return { s, g, p, alvo: new T.Vector3(f[0] * K + Math.sin(g) * dz, f[3] * K + (0.1 * Math.cos(p) + 0.15 * Math.sin(p)) * S, f[1] * K + Math.cos(g) * dz) }; });
+    let desce = 0; for (const f of pes) { _w.copy(this.L['coxa' + f.s]).applyQuaternion(this.gq.quadril).add(this.quadril); const h = Math.hypot(_w.x - f.alvo.x, _w.z - f.alvo.z); desce = Math.max(desce, _w.y - f.alvo.y - Math.sqrt(Math.max(0.01, this.perna ** 2 - h * h))); }
     this.quadril.y -= desce; this.propaga('quadril');
-    for (const f of pes) { _polo.set(Math.sin(f.g) + (f.s === 'E' ? 0.12 : -0.12), 0.1, Math.cos(f.g)); this.membro('coxa' + f.s, 'canela' + f.s, COXA, CANELA, f.alvo, _polo, 1); this.global('pe' + f.s, _q.setFromEuler(_e.set(f.p, f.g, 0, 'YXZ'))); _e.order = 'XYZ'; }
+    for (const f of pes) { _polo.set(Math.sin(f.g) + (f.s === 'E' ? 0.12 : -0.12), 0.1, Math.cos(f.g)); this.membro('coxa' + f.s, 'canela' + f.s, this.lc, this.lp, f.alvo, _polo, 1); this.global('pe' + f.s, _q.setFromEuler(_e.set(f.p, f.g, 0, 'YXZ'))); _e.order = 'XYZ'; }
     this.euler('coluna', o.c); this.euler('peito', o.p); this.euler('pescoco', o.n); this.euler('cabeca', o.h);
     // braço direito: a mão vai ao alvo e a lâmina à direção pedida
-    this.euler('claviculaD', [0, 0, 0]); const B = _w.set(...o.l).normalize().clone(), fio = new T.Vector3(...o.e).cross(B).normalize(), mao = new T.Vector3(...o.m);
-    _polo.set(-0.75, -0.8, -0.35).applyQuaternion(this.gq.peito); const ante = this.membro('bracoD', 'antebracoD', BRACO, ANTEB, mao, _polo, -1);
+    this.euler('claviculaD', [0, 0, 0]); const B = _w.set(...o.l).normalize().clone(), fio = new T.Vector3(...o.e).cross(B).normalize(), mao = new T.Vector3(o.m[0] * this.kx, this.my(o.m[1]), o.m[2] * this.kb);
+    _polo.set(-0.75, -0.8, -0.35).applyQuaternion(this.gq.peito); const ante = this.membro('bracoD', 'antebracoD', this.lb, this.la, mao, _polo, -1);
     this.global('maoD', base(_y.copy(fio).negate(), B, _q));
     // metade da torção vai para o antebraço, para o punho não torcer sozinho
     { const y = ante.negate(), zt = B.addScaledVector(y, -B.dot(y)); if (zt.lengthSq() > 0.05) { base(y, zt.normalize(), _q2); const m = this.gq.maoD.clone(); this.global('antebracoD', this.gq.antebracoD.clone().slerp(_q2, 0.4)); this.global('maoD', m); } }
     this.euler('claviculaE', [0, 0, 0]); this.euler('bracoE', o.be); this.euler('antebracoE', o.ae); this.euler('maoE', o.me);
-    if (o.wi[0] > 0.01) { const a = this.q.bracoE.clone(), b = this.q.antebracoE.clone(); _polo.set(0.8, -0.8, -0.2).applyQuaternion(this.gq.peito); this.membro('bracoE', 'antebracoE', BRACO, ANTEB, mao.set(...o.mi), _polo, -1); a.slerp(this.q.bracoE, o.wi[0]); b.slerp(this.q.antebracoE, o.wi[0]); this.q.bracoE.copy(a); this.q.antebracoE.copy(b); }
+    if (o.wi[0] > 0.01) { const a = this.q.bracoE.clone(), b = this.q.antebracoE.clone(); _polo.set(0.8, -0.8, -0.2).applyQuaternion(this.gq.peito); this.membro('bracoE', 'antebracoE', this.lb, this.la, mao.set(o.mi[0] * this.kx, this.my(o.mi[1]), o.mi[2] * this.kb), _polo, -1); a.slerp(this.q.bracoE, o.wi[0]); b.slerp(this.q.antebracoE, o.wi[0]); this.q.bracoE.copy(a); this.q.antebracoE.copy(b); }
     this.salto = o.s[0]; this.gira = o.gira[0] * RAD; return P;
   }
 }

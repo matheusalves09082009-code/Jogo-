@@ -1,6 +1,8 @@
 // Painéis dos locais. O que ainda não existe aparece dito com todas as letras, sem botão de enfeite.
 import { $, icone } from './hud.js';
 import { CAMPEOES, CAPAS, ARENAS, MODOS_JOGO, TITAS } from '../dados/campeoes.js';
+import { PROVAS, DICAS } from '../dados/provas.js';
+import { CRIATURAS } from '../inimigos/inimigo.js';
 import { MISSOES } from '../dados/missoes.js';
 import { PERFIS } from '../nucleo/qualidade.js';
 import { COMBOS } from '../personagens/golpes.js';
@@ -38,7 +40,12 @@ export class Paineis {
   quadro() {
     const d = this.j.save.d; return cab('Quadro de Desafios', 'Cumpra, volte e receba') + `<div class="rola">${MISSOES.map((m) => { const f = Math.min(m.meta, m.feito(d.stats)), ok = f >= m.meta, pg = d.missoes[m.id]; return `<div class="linha"><div><b>${m.nome}</b><small>${m.txt}</small></div>${pg ? `<span class="premio">${icone('check')}Recebida</span>` : ok ? `<button class="botao" data-a="receber" data-v="${m.id}">Receber ${m.moedas}</button>` : `<div>${premio(m.moedas)}<small style="text-align:right">${f} de ${m.meta}</small></div>`}${pg ? '' : `<div class="barra"><i style="width:${(f / m.meta) * 100}%"></i></div>`}</div>`; }).join('')}</div>`;
   }
-  arenas() { return cab('Portal das Arenas', 'Cinco arenas, cinco modos') + `<div class="rola">${nota('O portal ainda não pode ser atravessado. A primeira arena abre na Fase 5, depois dos inimigos.')}<div class="arenas">${ARENAS.map((a) => `<div style="--a:${a.a};--b:${a.b}"><b>${a.nome}</b><small>${a.txt}</small></div>`).join('')}</div><h3>Modos planejados</h3>${MODOS_JOGO.map(([n, t]) => `<div class="linha"><div><b>${n}</b><small>${t}</small></div></div>`).join('')}</div>`; }
+  arenas() {
+    const s = this.j.save.d.stats, grupo = (b) => Object.entries(b.reduce((o, t) => ({ ...o, [t]: (o[t] || 0) + 1 }), {})).map(([t, n]) => `${n > 1 ? n + ' × ' : ''}${CRIATURAS[t].nome.split(' ')[0].toLowerCase()}`).join(', ');
+    return cab('Portal das Arenas', `${s.provas.length} de ${PROVAS.length} provas vencidas`) + `<div class="rola"><h3>Provas na praça</h3><div class="provas">${PROVAS.map((p) => `<div style="--c:${p.cor}"><b>${p.nome}</b><i aria-label="Dificuldade ${p.dif} de 5">${[1, 2, 3, 4, 5].map((n) => `<u class="${n <= p.dif ? 'on' : ''}"></u>`).join('')}</i><small>${p.txt}</small><small class="quem">${grupo(p.bando)}</small><div>${s.provas.includes(p.id) ? `<span class="premio">${icone('check')}${s.recordes[p.id]} s</span>` : premio(p.moedas)}<button class="botao" data-a="lutar" data-v="${p.id}">Lutar</button></div></div>`).join('')}</div>
+      <h3>Criaturas</h3>${Object.entries(CRIATURAS).map(([t, c]) => `<div class="linha"><div><b>${c.nome}</b><small>${s.criaturas[t] ? DICAS[t] : 'Vença uma para anotar o ponto fraco.'}</small></div><small style="text-align:right">${c.papel}<br>${s.criaturas[t] || 0} vencidas</small></div>`).join('')}
+      <h3>Arenas</h3>${nota('As cinco arenas ainda não foram construídas. A primeira, com ondas e recompensas, chega na Fase 5.')}<div class="arenas">${ARENAS.map((a) => `<div style="--a:${a.a};--b:${a.b}"><b>${a.nome}</b><small>${a.txt}</small></div>`).join('')}</div><h3>Modos planejados</h3>${MODOS_JOGO.map(([n, t]) => `<div class="linha"><div><b>${n}</b><small>${t}</small></div></div>`).join('')}</div>`;
+  }
   titas() { return cab('Portal dos Titãs', 'Eles estão acordando') + `<div class="rola">${nota('Os chefes ainda não existem no jogo. O primeiro, o Rei Colosso, chega na Fase 6.')}${TITAS.map(([n, t]) => `<div class="linha"><div><b>${n}</b><small>${t}</small></div></div>`).join('')}</div>`; }
   ferreiro() { return cab('Ferreiro', 'A forja está acesa') + `<div class="rola">${nota('A forja ainda não fabrica nada. Equipamentos, raridades e melhorias chegam na Fase 7, quando houver itens para ganhar nas arenas.')}<h3>O que você veste hoje</h3>${[['Espada longa do lobo', 'Lâmina de aço com sulco, guarda dourada e punho de couro'], ['Escudo do lobo', 'Madeira pintada, aro de aço e brasão em relevo'], ['Armadura de placas', 'Couraça, ombreiras, manoplas e grevas']].map(([n, t]) => `<div class="linha"><div><b>${n}</b><small>${t}</small></div></div>`).join('')}</div>`; }
   treino() {
@@ -55,7 +62,7 @@ export class Paineis {
       <h3>Controles</h3>${faixa('sens', 'Sensibilidade da câmera', 0.4, 2, 0.1)}${faixa('escala', 'Tamanho dos botões', 0.8, 1.3, 0.05)}${liga('inverter', 'Inverter câmera na vertical')}${liga('canhoto', 'Modo canhoto', 'Joystick na direita, ação na esquerda')}
       <h3>Combate</h3>${liga('numeros', 'Números de dano')}${liga('tremor', 'Tremor da câmera nos impactos')}${liga('vibrar', 'Vibração do aparelho')}
       <h3>Áudio</h3>${faixa('geral', 'Volume geral', 0, 1, 0.05)}${faixa('musica', 'Música', 0, 1, 0.05)}${faixa('efeitos', 'Efeitos', 0, 1, 0.05)}${faixa('ambiente', 'Ambiente', 0, 1, 0.05)}
-      <h3>Teclado</h3><p>WASD ou setas para andar, Shift para andar devagar, arraste o mouse para olhar, roda para aproximar, E para interagir, C para trocar a câmera.</p><p style="margin-top:6px">J ataca, K golpe pesado, L defende, Espaço esquiva, Q habilidade, R ultimate. No pátio, o clique esquerdo também ataca e o direito defende.</p>
+      <h3>Teclado</h3><p>WASD ou setas para andar, Shift para andar devagar, arraste o mouse para olhar, roda para aproximar, E para interagir, C para trocar a câmera.</p><p style="margin-top:6px">J ataca, K golpe pesado, L defende, Espaço esquiva, Q habilidade, R ultimate. No pátio e nas provas, o clique esquerdo também ataca e o direito defende.</p>
       <h3>Progresso</h3><div class="linha"><small>${this.j.save.ok ? 'Salvamento automático ligado.' : 'Este navegador bloqueou o salvamento. O progresso vale só até fechar a página.'}</small><button class="botao fraco" data-a="apagar">Apagar progresso</button></div></div>`;
   }
 
@@ -67,6 +74,7 @@ export class Paineis {
     if (a === 'comprar') { const c = CAPAS.find((x) => x.id === this.prova); if (d.moedas < c.preco || d.capas.includes(c.id)) return; d.moedas -= c.preco; d.capas.push(c.id); j.audio.moeda(); j.vestir(c.id); this.desenhar(); }
     if (a === 'vestir') { j.audio.clique(); j.vestir(this.prova); this.desenhar(); }
     if (a === 'receber') { j.receber(v); this.desenhar(); }
+    if (a === 'lutar') j.provas.comecar(v);
     if (a === 'ir') { j.fechar(); j.abrir(v); }
     if (a === 'qual') { d.cfg.qualidade = v; j.audio.clique(); j.aplicarConfig('qualidade'); this.desenhar(); }
     if (a === 'cheia') { const f = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); Promise.resolve(f).then(() => { screen.orientation?.lock?.('landscape').catch(() => {}); if (this.aberto === 'config') this.desenhar(); }).catch(() => j.hud.aviso('A tela cheia não é permitida aqui', 'cadeado')); }
